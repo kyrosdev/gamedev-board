@@ -201,7 +201,10 @@
 .anim-pop {
   transform-origin: var(
     --radix-popover-content-transform-origin,
-    var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, top center))
+    var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-context-menu-content-transform-origin, var(--radix-select-content-transform-origin, top center))
+    )
   );
 }
 .anim-pop[data-state='open'],

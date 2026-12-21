@@ -47,6 +47,7 @@ export const pagesNs: typeof Pt = {
     emptyMember: 'Ask an administrator to add you to a workspace.',
     members: 'Members',
     newBoard: 'New board',
+    noBoards: 'No boards yet.',
     dialogDescription: 'A space for a team or project, with its own boards and members.',
     name: 'Name',
     create: 'Create',
@@ -72,6 +73,8 @@ export const pagesNs: typeof Pt = {
     background: 'Background',
     name: 'Name',
     submit: 'Create board',
+    uploadImage: 'Upload an image from your computer',
+    removeImage: 'Remove image',
   },
   members: {
     title: 'Members',
@@ -93,6 +96,13 @@ export const pagesNs: typeof Pt = {
     noneFound: 'No one found',
     everyoneIn: 'Everyone is already in this workspace',
     addButton: 'Add',
+    rolesTitle: 'What each role can do',
+    roleHelp: {
+      owner: 'Everything an admin does, plus changing people\'s roles.',
+      admin: 'Everything a member does, plus managing members and settings and deleting boards and lists.',
+      member: 'Creates and edits boards, lists and cards.',
+      viewer: 'Only views and comments.',
+    },
   },
   profile: {
     title: 'Your profile',

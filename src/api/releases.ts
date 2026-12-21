@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { mutationOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { sb, unwrap } from '../lib/supabase'
 import { qk } from '../lib/keys'
 import { byPosition, keyAfterLast } from '../lib/position'
@@ -149,12 +149,23 @@ export function useSetCardRelease(boardId: string) {
   })
 }
 
-/** Marks a list as a done list (or not). Any board member. */
+/** Marks a list as a done list (or not). Editors only (viewers get the forbidden error). */
 export function useToggleListDone(boardId: string) {
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async ({ listId, isDone }: { listId: string; isDone: boolean }) =>
-      unwrap(await sb().from('lists').update({ is_done: isDone }).eq('id', listId)),
+  return useMutation(toggleListDoneOptions(qc, boardId))
+}
+
+/**
+ * Options of useToggleListDone, also run outside React by the Complete flow
+ * (card/completeCard.tsx) through a MutationObserver, so its work survives an unmount.
+ */
+export function toggleListDoneOptions(qc: QueryClient, boardId: string) {
+  return mutationOptions({
+    mutationFn: async ({ listId, isDone }: { listId: string; isDone: boolean }) => {
+      // RLS refuses a viewer's update with 0 rows and no error: treat that as forbidden.
+      const rows = unwrap(await sb().from('lists').update({ is_done: isDone }).eq('id', listId).select('id'))
+      if (!rows.length) throw new Error(tr().errors.forbidden)
+    },
     onMutate: async ({ listId, isDone }) => {
       await qc.cancelQueries({ queryKey: qk.lists(boardId) })
       const prev = qc.getQueryData<List[]>(qk.lists(boardId))
@@ -330,8 +341,11 @@ export function useMyTasksLive(): void {
 export function useSetMyTaskDueDone() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ card, done }: { card: MyTask; done: boolean }) =>
-      unwrap(await sb().from('cards').update({ due_done: done }).eq('id', card.id)),
+    mutationFn: async ({ card, done }: { card: MyTask; done: boolean }) => {
+      // RLS refuses a viewer with 0 rows and no error: make that an error so the rollback runs.
+      const rows = unwrap(await sb().from('cards').update({ due_done: done }).eq('id', card.id).select('id')) as unknown[]
+      if (!rows.length) throw new Error(tr().errors.forbidden)
+    },
     onMutate: async ({ card, done }) => {
       await qc.cancelQueries({ queryKey: qk.myTasks })
       // done_at mirrors the database trigger, so the card moves to (or out of)

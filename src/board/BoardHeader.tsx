@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Activity as ActivityIcon, Archive, ArchiveRestore, ChevronLeft, Milestone, MoreHorizontal, Palette, Settings2, Star, Trash2, X } from 'lucide-react'
+import { Activity as ActivityIcon, Archive, ArchiveRestore, ChevronLeft, Eye, Milestone, MoreHorizontal, Palette, Settings2, Star, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useDeleteBoard, useStars, useToggleStar, useUpdateBoard, useWorkspace } from '../api/workspaces'
 import { Avatar } from '../components/ui/Avatar'
@@ -38,6 +38,8 @@ interface BoardHeaderProps {
   onFocusOpenChange: (open: boolean) => void
   /** Visible of total open cards, shown while a focus or filter is active. */
   count: { shown: number; total: number } | null
+  /** False for viewers: no rename, background, archive or delete; a "view only" pill instead. */
+  canEdit: boolean
 }
 
 export function BoardHeader(props: BoardHeaderProps) {
@@ -56,6 +58,7 @@ export function BoardHeader(props: BoardHeaderProps) {
   // Same rule as the RLS policy: workspace owners/admins and site admins.
   const myRole = props.members.find((m) => m.user_id === userId)?.role
   const canDelete = !!profile?.is_admin || myRole === 'owner' || myRole === 'admin'
+  const canEdit = props.canEdit
 
   // Open dialogs after the menu has closed and handed focus back, so the
   // two Radix layers do not fight over focus and body pointer-events.
@@ -81,7 +84,16 @@ export function BoardHeader(props: BoardHeaderProps) {
         <ChevronLeft size={16} />
         <span className="hidden max-w-40 truncate md:inline">{workspace.data?.name ?? t.boardHeader.workspace}</span>
       </Link>
-      <BoardName board={board} onRename={(name) => update.mutate({ board, patch: { name } })} />
+      <BoardName board={board} canEdit={canEdit} onRename={(name) => update.mutate({ board, patch: { name } })} />
+      {!canEdit ? (
+        <span
+          title={t.ctxCards.viewOnlyTitle}
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 text-xs text-white/80"
+        >
+          <Eye size={13} aria-hidden />
+          {t.ctxCards.viewOnly}
+        </span>
+      ) : null}
       <IconButton
         variant="onColor"
         label={starred ? t.boardHeader.unstar : t.boardHeader.star}
@@ -138,14 +150,16 @@ export function BoardHeader(props: BoardHeaderProps) {
             </IconButton>
           }
         >
-          <MenuItem icon={<Palette size={16} />} onSelect={afterMenu(() => setPickerOpen(true))}>
-            {t.boardHeader.changeBackground}
-          </MenuItem>
+          {canEdit ? (
+            <MenuItem icon={<Palette size={16} />} onSelect={afterMenu(() => setPickerOpen(true))}>
+              {t.boardHeader.changeBackground}
+            </MenuItem>
+          ) : null}
           <MenuItem icon={<Archive size={16} />} onSelect={() => props.onOpenPanel('archive')}>
             {t.boardHeader.archivedItems}
           </MenuItem>
-          <MenuSeparator />
-          {board.archived_at ? (
+          {canEdit || canDelete ? <MenuSeparator /> : null}
+          {!canEdit ? null : board.archived_at ? (
             <MenuItem icon={<ArchiveRestore size={16} />} onSelect={() => update.mutate({ board, patch: { archived_at: null } })}>
               {t.boardHeader.restore}
             </MenuItem>
@@ -166,7 +180,7 @@ export function BoardHeader(props: BoardHeaderProps) {
         </Menu>
       </div>
 
-      <BackgroundPicker board={board} open={pickerOpen} onOpenChange={setPickerOpen} />
+      {canEdit ? <BackgroundPicker board={board} open={pickerOpen} onOpenChange={setPickerOpen} /> : null}
       {canDelete ? (
         <Confirm
           open={confirmDelete}
@@ -380,10 +394,13 @@ function MemberStack({ members, present, workspaceId }: { members: WorkspaceMemb
   )
 }
 
-function BoardName({ board, onRename }: { board: Board; onRename: (name: string) => void }) {
+function BoardName({ board, canEdit, onRename }: { board: Board; canEdit: boolean; onRename: (name: string) => void }) {
   const t = useT()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(board.name)
+  if (!canEdit) {
+    return <h1 className="flex h-8 max-w-[60vw] items-center px-2 text-base font-semibold"><span className="truncate">{board.name}</span></h1>
+  }
   if (editing) {
     const save = () => {
       setEditing(false)

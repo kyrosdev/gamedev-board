@@ -15,7 +15,7 @@ import type { Board } from '../lib/types'
 
 type Tab = 'scenes' | 'colors' | 'upload'
 
-const MAX_RAW_BYTES = 20 * 1024 * 1024
+export const MAX_RAW_BYTES = 20 * 1024 * 1024
 /** The "backgrounds" bucket limit. */
 const PRESET_IDS = new Set(BOARD_PRESETS.map((p) => p.id))
 

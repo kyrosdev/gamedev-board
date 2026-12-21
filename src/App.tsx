@@ -22,6 +22,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { AdminPage } from './pages/AdminPage'
 import { DisabledPage } from './pages/DisabledPage'
 import { BoardPage } from './board/BoardPage'
+import { CompleteCardHost } from './card/completeCard'
 import { useLang } from './i18n'
 
 const queryClient = new QueryClient({
@@ -69,22 +70,26 @@ function AppRoutes() {
   }
   if (profile?.disabled) return <DisabledPage />
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<HomePage />} />
-        <Route path="/w/:wsId" element={<WorkspacePage />} />
-        <Route path="/w/:wsId/members" element={<MembersPage />} />
-        <Route path="/w/:wsId/settings" element={<WorkspaceSettingsPage />} />
-        <Route path="/w/:wsId/updates" element={<UpdatesPage />} />
-        <Route path="/w/:wsId/updates/:releaseId" element={<ReleasePage />} />
-        <Route path="/me" element={<MyTasksPage />} />
-        <Route path="/b/:boardId" element={<BoardPage />} />
-        <Route path="/b/:boardId/c/:cardId" element={<BoardPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin" element={profile?.is_admin ? <AdminPage /> : <Navigate to="/" replace />} />
-      </Route>
-      <Route path="/login" element={<Navigate to="/" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="/w/:wsId" element={<WorkspacePage />} />
+          <Route path="/w/:wsId/members" element={<MembersPage />} />
+          <Route path="/w/:wsId/settings" element={<WorkspaceSettingsPage />} />
+          <Route path="/w/:wsId/updates" element={<UpdatesPage />} />
+          <Route path="/w/:wsId/updates/:releaseId" element={<ReleasePage />} />
+          <Route path="/me" element={<MyTasksPage />} />
+          <Route path="/b/:boardId" element={<BoardPage />} />
+          <Route path="/b/:boardId/c/:cardId" element={<BoardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={profile?.is_admin ? <AdminPage /> : <Navigate to="/" replace />} />
+        </Route>
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      {/* One-click "Concluir" dialog, callable from any page (card/completeCard.tsx). */}
+      <CompleteCardHost />
+    </>
   )
 }

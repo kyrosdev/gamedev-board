@@ -46,6 +46,8 @@ export const pagesNs = {
     emptyMember: 'Peça para um administrador te adicionar em um workspace.',
     members: 'Membros',
     newBoard: 'Novo quadro',
+    /** Viewer in a workspace with no boards (no "Novo quadro" tile). */
+    noBoards: 'Nenhum quadro ainda.',
     dialogDescription: 'Um espaço para um time ou projeto, com quadros e membros próprios.',
     name: 'Nome',
     create: 'Criar',
@@ -71,6 +73,8 @@ export const pagesNs = {
     background: 'Fundo',
     name: 'Nome',
     submit: 'Criar quadro',
+    uploadImage: 'Enviar imagem do computador',
+    removeImage: 'Tirar imagem',
   },
   members: {
     title: 'Membros',
@@ -92,6 +96,13 @@ export const pagesNs = {
     noneFound: 'Ninguém encontrado',
     everyoneIn: 'Todo mundo já faz parte deste workspace',
     addButton: 'Adicionar',
+    rolesTitle: 'O que cada papel pode fazer',
+    roleHelp: {
+      owner: 'Tudo do admin, e muda o papel das pessoas.',
+      admin: 'Tudo do membro, e gerencia membros e configurações e exclui quadros e listas.',
+      member: 'Cria e edita quadros, listas e cartões.',
+      viewer: 'Só vê e comenta.',
+    },
   },
   profile: {
     title: 'Seu perfil',

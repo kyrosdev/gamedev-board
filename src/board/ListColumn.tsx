@@ -7,11 +7,12 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, CircleCheck, CircleOff, MoreHorizontal, Plus, X } from 'lucide-react'
+import { Archive, CircleCheck, CircleOff, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
 import { nextCardPosition, useBoardRow, useCreateCard, useUpdateList } from '../api/board'
 import { useReleases, useToggleListDone } from '../api/releases'
 import { Button, IconButton } from '../components/ui/Button'
-import { Menu, MenuItem } from '../components/ui/Menu'
+import { ContextMenu, Menu, MenuItem } from '../components/ui/Menu'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useT } from '../i18n'
 import { releaseForNewCard, resolveReleaseFocus, useReleaseFocus } from '../lib/focus'
 import type { BoardCard, Label, List, PersonRef, Release } from '../lib/types'
@@ -59,12 +60,15 @@ export function ListColumn(props: ListColumnProps) {
     () => props.releases ?? new Map((ownReleases.data ?? []).map((r) => [r.id, r])),
     [props.releases, ownReleases.data],
   )
+  // Viewers: no drag and drop, no composer, no list actions.
+  const canEdit = useCanEdit(wsId)
+  const showComposer = composerOpen && canEdit
 
   useEffect(() => {
     const column = columnRef.current
     const header = headerRef.current
     const scroller = scrollRef.current
-    if (!column || !header || !scroller) return
+    if (!column || !header || !scroller || !canEdit) return
     return combine(
       draggable({
         element: column,
@@ -105,7 +109,7 @@ export function ListColumn(props: ListColumnProps) {
       }),
       autoScrollForElements({ element: scroller }),
     )
-  }, [list.id])
+  }, [list.id, canEdit])
 
   return (
     <div className="relative flex max-h-full shrink-0" data-list-id={list.id} onMouseEnter={() => props.onHover(list.id)}>
@@ -114,7 +118,7 @@ export function ListColumn(props: ListColumnProps) {
         ref={columnRef}
         className={`flex max-h-full w-68 flex-col rounded-xl bg-column p-2 shadow-tile backdrop-blur transition-[opacity,box-shadow] duration-150 ${dragging ? 'opacity-40' : ''} ${cardOver ? 'ring-2 ring-accent/50' : ''}`}
       >
-        <ListHeader list={list} headerRef={headerRef} count={cards.length + hiddenCount} boardId={list.board_id} />
+        <ListHeader list={list} headerRef={headerRef} count={cards.length + hiddenCount} boardId={list.board_id} canEdit={canEdit} />
         {/* -mx-1 px-1: room for card focus rings inside the scroller. */}
         <div ref={scrollRef} className="-mx-1 flex min-h-2 flex-col gap-2 overflow-y-auto px-1 py-0.5">
           {cards.map((card) => (
@@ -128,6 +132,7 @@ export function ListColumn(props: ListColumnProps) {
               release={card.release_id ? releases.get(card.release_id) : null}
               dimmed={props.dimmedIds?.has(card.id)}
               listDone={list.is_done}
+              canEdit={canEdit}
             />
           ))}
           {hiddenCount > 0 ? (
@@ -139,7 +144,7 @@ export function ListColumn(props: ListColumnProps) {
                   : t.list.hidden(hiddenCount)}
             </p>
           ) : null}
-          {composerOpen ? (
+          {showComposer ? (
             <CardComposer
               boardId={list.board_id}
               listId={list.id}
@@ -150,7 +155,7 @@ export function ListColumn(props: ListColumnProps) {
             />
           ) : null}
         </div>
-        {!composerOpen ? (
+        {canEdit && !composerOpen ? (
           <div className="pt-1">
             <button
               type="button"
@@ -176,11 +181,14 @@ function ListHeader({
   headerRef,
   count,
   boardId,
+  canEdit,
 }: {
   list: List
   headerRef: RefObject<HTMLDivElement | null>
   count: number
   boardId: string
+  /** False for viewers: plain name, no menus, no drag handle. */
+  canEdit: boolean
 }) {
   const t = useT()
   const [editing, setEditing] = useState(false)
@@ -197,62 +205,92 @@ function ListHeader({
     else setName(list.name)
   }
 
-  return (
-    <div ref={headerRef} className="flex cursor-grab items-center gap-1 pb-1 active:cursor-grabbing">
-      {editing ? (
-        <input
-          autoFocus
-          value={name}
-          maxLength={120}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save()
-            if (e.key === 'Escape') {
-              setName(list.name)
-              setEditing(false)
-            }
-          }}
-          className="h-8 min-w-0 flex-1 rounded-md border border-accent bg-surface px-2 text-sm font-medium outline-none"
-          aria-label={t.board.listName}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
+  // One list of actions for the "..." menu and the right-click menu.
+  const menuItems = (
+    <>
+      <MenuItem
+        icon={<Pencil size={16} />}
+        // After the menu hands focus back, so the inline input keeps it.
+        onSelect={() =>
+          requestAnimationFrame(() => {
             setName(list.name)
             setEditing(true)
-          }}
-          className="h-8 min-w-0 flex-1 cursor-text truncate rounded-md px-2 text-left text-sm font-medium"
-          title={t.list.rename}
-        >
-          {list.name}
-        </button>
-      )}
-      {list.is_done ? (
-        <span title={t.releases.doneList} className={`flex shrink-0 text-success ${justMarked ? 'anim-check' : ''}`}>
-          <CircleCheck size={15} aria-label={t.releases.doneList} />
-        </span>
-      ) : null}
-      <span className="px-1 font-mono text-xs text-faint tabular-nums">{count}</span>
-      <Menu trigger={<IconButton label={t.list.actions}><MoreHorizontal size={16} /></IconButton>}>
-        <MenuItem
-          icon={list.is_done ? <CircleOff size={16} /> : <CircleCheck size={16} />}
-          onSelect={() => {
-            setJustMarked(!list.is_done)
-            toggleDone.mutate({ listId: list.id, isDone: !list.is_done })
-          }}
-        >
-          {list.is_done ? t.releaseCard.unmarkDone : t.releaseCard.markDone}
-        </MenuItem>
-        <MenuItem
-          icon={<Archive size={16} />}
-          onSelect={() => update.mutate({ listId: list.id, patch: { archived_at: new Date().toISOString() } })}
-        >
-          {t.list.archive}
-        </MenuItem>
-      </Menu>
-    </div>
+          })
+        }
+      >
+        {t.list.rename}
+      </MenuItem>
+      <MenuItem
+        icon={list.is_done ? <CircleOff size={16} /> : <CircleCheck size={16} />}
+        onSelect={() => {
+          setJustMarked(!list.is_done)
+          toggleDone.mutate({ listId: list.id, isDone: !list.is_done })
+        }}
+      >
+        {list.is_done ? t.releaseCard.unmarkDone : t.releaseCard.markDone}
+      </MenuItem>
+      <MenuItem
+        icon={<Archive size={16} />}
+        onSelect={() => update.mutate({ listId: list.id, patch: { archived_at: new Date().toISOString() } })}
+      >
+        {t.list.archive}
+      </MenuItem>
+    </>
+  )
+
+  return (
+    <ContextMenu menu={menuItems} disabled={!canEdit}>
+      <div ref={headerRef} className={`flex items-center gap-1 pb-1 ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+        {!canEdit ? (
+          <h2 className="flex h-8 min-w-0 flex-1 items-center px-2 text-sm font-medium">
+            <span className="truncate">{list.name}</span>
+          </h2>
+        ) : editing ? (
+          <input
+            autoFocus
+            value={name}
+            maxLength={120}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={save}
+            // Keep the browser's own menu (paste, spelling) inside the field.
+            onContextMenu={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') save()
+              if (e.key === 'Escape') {
+                setName(list.name)
+                setEditing(false)
+              }
+            }}
+            className="h-8 min-w-0 flex-1 rounded-md border border-accent bg-surface px-2 text-sm font-medium outline-none"
+            aria-label={t.board.listName}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setName(list.name)
+              setEditing(true)
+            }}
+            className="h-8 min-w-0 flex-1 cursor-text truncate rounded-md px-2 text-left text-sm font-medium"
+            title={t.list.rename}
+          >
+            {list.name}
+          </button>
+        )}
+        {list.is_done ? (
+          <span title={t.releases.doneList} className={`flex shrink-0 text-success ${justMarked ? 'anim-check' : ''}`}>
+            <CircleCheck size={15} aria-label={t.releases.doneList} />
+          </span>
+        ) : null}
+        <span className="px-1 font-mono text-xs text-faint tabular-nums">{count}</span>
+        {/* Right-clicks inside the open "..." menu bubble here through the portal: keep them out. */}
+        {canEdit ? (
+          <span className="contents" onContextMenu={(e) => e.stopPropagation()}>
+            <Menu trigger={<IconButton label={t.list.actions}><MoreHorizontal size={16} /></IconButton>}>{menuItems}</Menu>
+          </span>
+        ) : null}
+      </div>
+    </ContextMenu>
   )
 }
 

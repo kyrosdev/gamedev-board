@@ -446,7 +446,7 @@ function UserWorkspacesDialog({ user, onClose }: { user: Profile; onClose: () =>
                       disabled={rpc.isPending}
                       onChange={(e) => rpc.mutate({ fn: 'set_member_role', ws: ws.id, role: e.target.value as Role })}
                     >
-                      {(['owner', 'admin', 'member'] as Role[]).map((r) => (
+                      {(['owner', 'admin', 'member', 'viewer'] as Role[]).map((r) => (
                         <option key={r} value={r}>
                           {t.roles[r]}
                         </option>

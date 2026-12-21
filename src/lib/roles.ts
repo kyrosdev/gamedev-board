@@ -10,3 +10,11 @@ export function roleName(role: Role): string {
 export function canManageWorkspace(mine: { role: string } | undefined, isSiteAdmin: boolean): boolean {
   return mine?.role === 'owner' || mine?.role === 'admin' || isSiteAdmin
 }
+
+/**
+ * Can change content in a workspace (boards, lists, cards, labels, checklists,
+ * attachments). Viewers only read and comment (mirrors private.can_edit_workspace).
+ */
+export function canEditWorkspace(mine: { role: string } | undefined): boolean {
+  return !!mine && mine.role !== 'viewer'
+}

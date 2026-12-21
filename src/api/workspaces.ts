@@ -65,7 +65,7 @@ export function useMembers(wsId: string | undefined) {
           .select('workspace_id, user_id, role, joined_at, profiles(id, username, display_name, avatar_color, avatar_path)')
           .eq('workspace_id', wsId!),
       ) as unknown as WorkspaceMember[]
-      const order: Record<Role, number> = { owner: 0, admin: 1, member: 2 }
+      const order: Record<Role, number> = { owner: 0, admin: 1, member: 2, viewer: 3 }
       return rows.sort(
         (a, b) =>
           order[a.role] - order[b.role] ||
@@ -164,12 +164,14 @@ export function useToggleStar() {
 export function useCreateBoard(wsId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ name, background }: { name: string; background: string }) => {
+    mutationFn: async (
+      input: { name: string; background: string } & Partial<Pick<Board, 'background_path' | 'background_thumb_path'>>,
+    ) => {
       const boards = qc.getQueryData<Board[]>(qk.boards(wsId)) ?? []
       return unwrap(
         await sb()
           .from('boards')
-          .insert({ workspace_id: wsId, name, background, position: keyAfterLast(boards) })
+          .insert({ workspace_id: wsId, ...input, position: keyAfterLast(boards) })
           .select()
           .single(),
       ) as Board

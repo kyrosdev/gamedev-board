@@ -15,6 +15,9 @@ import { WorkspaceHeader } from './WorkspaceHeader'
 import { useLiveTopic } from '../hooks/useLiveTopic'
 import { qk } from '../lib/keys'
 
+// Listed in this order everywhere a role is picked or explained.
+const ROLE_ORDER: Role[] = ['owner', 'admin', 'member', 'viewer']
+
 export function MembersPage() {
   const t = useT()
   const { wsId = '' } = useParams()
@@ -43,6 +46,8 @@ export function MembersPage() {
   const siteAdmin = !!profile?.is_admin
   const canManage = siteAdmin || myRole === 'owner' || myRole === 'admin'
   const canSetRoles = siteAdmin || myRole === 'owner'
+  // Same rules as set_member_role: only site admins grant or change "Dono".
+  const grantable = ROLE_ORDER.filter((r) => r !== 'owner' || siteAdmin)
   const list = members.data ?? []
 
   return (
@@ -80,14 +85,14 @@ export function MembersPage() {
                   </p>
                   <p className="truncate text-xs text-faint">@{m.profiles?.username}</p>
                 </div>
-                {canSetRoles && !me ? (
+                {canSetRoles && !me && (m.role !== 'owner' || siteAdmin) ? (
                   <select
                     aria-label={t.members.roleOf(m.profiles?.display_name ?? t.members.unknownMember)}
                     className={`${inputClass} h-8 w-auto py-0`}
                     value={m.role}
                     onChange={(e) => setRole.mutate({ userId: m.user_id, role: e.target.value as Role })}
                   >
-                    {(['owner', 'admin', 'member'] as Role[]).map((r) => (
+                    {grantable.map((r) => (
                       <option key={r} value={r}>
                         {t.roles[r]}
                       </option>
@@ -126,6 +131,7 @@ export function MembersPage() {
           })}
         </ul>
       )}
+      <RoleGuide />
       {canManage ? (
         <AddMemberDialog
           wsId={wsId}
@@ -136,6 +142,26 @@ export function MembersPage() {
         />
       ) : null}
     </div>
+  )
+}
+
+/** Quiet explainer under the member list: one line per role, matching the RLS rules. */
+function RoleGuide() {
+  const t = useT()
+  return (
+    <section className="mt-8 px-1" aria-labelledby="role-guide">
+      <h3 id="role-guide" className="mb-2 text-[13px] font-medium text-muted">
+        {t.members.rolesTitle}
+      </h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+        {ROLE_ORDER.map((r) => (
+          <div key={r} className="contents">
+            <dt className="font-medium text-muted">{t.roles[r]}</dt>
+            <dd className="text-faint">{t.members.roleHelp[r]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
@@ -167,9 +193,11 @@ function AddMemberDialog({
       <div className="flex gap-2">
         <input className={inputClass} placeholder={t.members.search} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <select aria-label={t.members.role} className={`${inputClass} w-auto`} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          {allowOwner ? <option value="owner">{t.roles.owner}</option> : null}
-          <option value="admin">{t.roles.admin}</option>
-          <option value="member">{t.roles.member}</option>
+          {ROLE_ORDER.filter((r) => r !== 'owner' || allowOwner).map((r) => (
+            <option key={r} value={r}>
+              {t.roles[r]}
+            </option>
+          ))}
         </select>
       </div>
       <p className={`${labelClass} mt-4`}>{t.members.people}</p>

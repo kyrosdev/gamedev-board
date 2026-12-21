@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { Check, CheckSquare, ChevronDown, ChevronRight, CircleCheck, Clock, ListTodo, X } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Check, CheckSquare, ChevronDown, ChevronRight, Circle, CircleCheck, Clock, Kanban, ListTodo, Maximize2, X } from 'lucide-react'
 import { MY_TASKS_DONE_DAYS, useMyTasks, useMyTasksLive, useSetMyTaskDueDone } from '../api/releases'
 import { useMyWorkspaces } from '../api/workspaces'
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
+import { requestCompleteCard } from '../card/completeCard'
+import { ContextMenu, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
 import { ReleaseChip } from '../board/CardTile'
 import { Button } from '../components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { WorkspaceIcon } from '../components/workspaces/WorkspaceIcon'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useNow } from '../hooks/useNow'
 import { useT } from '../i18n'
 import { addDays, formatRelative, formatShortDate, formatTime, isSameDay, startOfDay, type DueState } from '../lib/dates'
@@ -326,6 +328,8 @@ function TaskRow({
   showWorkspace: boolean
 }) {
   const t = useT()
+  // Viewers of the card's workspace see the row read-only (no toggle, no Concluir).
+  const canEdit = useCanEdit(card.board.workspace_id)
   const done = isCardDone(card, card.list)
   const due = doneDueState(card, card.list.is_done, now)
   const cardLabels = card.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
@@ -347,75 +351,119 @@ function TaskRow({
   ) : null
 
   return (
-    <li
-      data-task-id={card.id}
-      className="group relative flex items-start gap-3 rounded-lg bg-tile px-3 py-2.5 shadow-tile transition-[background-color] duration-(--dur-fast) hover:bg-tile-hover"
-    >
-      <DoneToggle card={card} />
-      <div className="min-w-0 flex-1">
-        {/* The link covers the whole row; the toggle sits above it. */}
-        <Link
-          to={`/b/${card.board_id}/c/${card.id}`}
-          className={`block text-sm leading-snug break-words outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-accent ${done ? 'text-muted' : ''}`}
-        >
-          {card.title}
-        </Link>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted">
-          <span className="flex min-w-0 basis-full items-center gap-1 sm:basis-auto">
-            {showWorkspace && card.board.workspace ? (
-              <>
-                <span className="truncate">{card.board.workspace.name}</span>
-                <ChevronRight size={12} className="shrink-0 text-faint" />
-              </>
+    <ContextMenu menu={<TaskRowItems card={card} canEdit={canEdit} />}>
+      <li
+        data-task-id={card.id}
+        className="group relative flex items-start gap-3 rounded-lg bg-tile px-3 py-2.5 shadow-tile transition-[background-color] duration-(--dur-fast) hover:bg-tile-hover"
+      >
+        <DoneToggle card={card} canEdit={canEdit} />
+        <div className="min-w-0 flex-1">
+          {/* The link covers the whole row; the toggle sits above it. */}
+          <Link
+            to={`/b/${card.board_id}/c/${card.id}`}
+            className={`block text-sm leading-snug break-words outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-accent ${done ? 'text-muted' : ''}`}
+          >
+            {card.title}
+          </Link>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted">
+            <span className="flex min-w-0 basis-full items-center gap-1 sm:basis-auto">
+              {showWorkspace && card.board.workspace ? (
+                <>
+                  <span className="truncate">{card.board.workspace.name}</span>
+                  <ChevronRight size={12} className="shrink-0 text-faint" />
+                </>
+              ) : null}
+              <span className="truncate">{card.board.name}</span>
+              <ChevronRight size={12} className="shrink-0 text-faint" />
+              <span className="truncate">{card.list.name}</span>
+            </span>
+            {when ? <span className="sm:hidden">{when}</span> : null}
+            {release ? (
+              // Same chip as on the board and in the card modal; the tooltip adds the status.
+              <ReleaseChip
+                release={release}
+                title={`${t.releaseCard.chipTitle(release.version ? `${release.name} ${release.version}` : release.name)} (${t.releases.status[release.status]})`}
+              />
             ) : null}
-            <span className="truncate">{card.board.name}</span>
-            <ChevronRight size={12} className="shrink-0 text-faint" />
-            <span className="truncate">{card.list.name}</span>
-          </span>
-          {when ? <span className="sm:hidden">{when}</span> : null}
-          {release ? (
-            // Same chip as on the board and in the card modal; the tooltip adds the status.
-            <ReleaseChip
-              release={release}
-              title={`${t.releaseCard.chipTitle(release.version ? `${release.name} ${release.version}` : release.name)} (${t.releases.status[release.status]})`}
-            />
-          ) : null}
-          {cardLabels.length ? (
-            <span className="flex flex-wrap items-center gap-1">
-              {cardLabels.map((l) =>
-                l.name ? (
-                  <span
-                    key={l.id}
-                    className="inline-flex h-5 items-center rounded-sm px-1.5 font-medium"
-                    style={{ background: labelCss(l.color), color: labelInkFor(l.color) }}
-                  >
-                    {l.name}
-                  </span>
-                ) : (
-                  <span
-                    key={l.id}
-                    className="h-2 w-6 rounded-sm"
-                    style={{ background: labelCss(l.color) }}
-                    title={colorName(l.color, t.labelColors)}
-                  />
-                ),
-              )}
-            </span>
-          ) : null}
-          {card.checklist_total ? (
-            <span
-              className={`inline-flex h-5 items-center gap-1 rounded-md font-mono tabular-nums ${checklistComplete ? 'bg-success-soft px-1.5 text-fg' : ''}`}
-              title={t.cardTile.checklist}
-            >
-              <CheckSquare size={14} className={checklistComplete ? 'text-success' : ''} />
-              {card.checklist_done}/{card.checklist_total}
-            </span>
-          ) : null}
+            {cardLabels.length ? (
+              <span className="flex flex-wrap items-center gap-1">
+                {cardLabels.map((l) =>
+                  l.name ? (
+                    <span
+                      key={l.id}
+                      className="inline-flex h-5 items-center rounded-sm px-1.5 font-medium"
+                      style={{ background: labelCss(l.color), color: labelInkFor(l.color) }}
+                    >
+                      {l.name}
+                    </span>
+                  ) : (
+                    <span
+                      key={l.id}
+                      className="h-2 w-6 rounded-sm"
+                      style={{ background: labelCss(l.color) }}
+                      title={colorName(l.color, t.labelColors)}
+                    />
+                  ),
+                )}
+              </span>
+            ) : null}
+            {card.checklist_total ? (
+              <span
+                className={`inline-flex h-5 items-center gap-1 rounded-md font-mono tabular-nums ${checklistComplete ? 'bg-success-soft px-1.5 text-fg' : ''}`}
+                title={t.cardTile.checklist}
+              >
+                <CheckSquare size={14} className={checklistComplete ? 'text-success' : ''} />
+                {card.checklist_done}/{card.checklist_total}
+              </span>
+            ) : null}
+          </div>
         </div>
-      </div>
-      {/* Phones show it in the meta line instead, so the title keeps the width. */}
-      <div className="hidden shrink-0 items-center pt-px text-xs text-muted sm:flex">{when}</div>
-    </li>
+        {/* Phones show it in the meta line instead, so the title keeps the width. */}
+        <div className="hidden shrink-0 items-center pt-px text-xs text-muted sm:flex">{when}</div>
+      </li>
+    </ContextMenu>
+  )
+}
+
+/**
+ * Right-click menu of a task row. Editors also get "Concluir" (pending cards,
+ * moves it to the done list) and mark done (follows the row checkbox rule).
+ */
+function TaskRowItems({ card, canEdit }: { card: MyTask; canEdit: boolean }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const setDone = useSetMyTaskDueDone()
+  const canComplete = canEdit && !isCardDone(card, card.list)
+  // Same rule as DoneToggle: only cards with a due date that are not done by their list.
+  const canToggle = canEdit && !card.list.is_done && !!card.due_at
+  return (
+    <>
+      <MenuItem icon={<Maximize2 size={16} />} onSelect={() => navigate(`/b/${card.board_id}/c/${card.id}`)}>
+        {t.ctxCards.open}
+      </MenuItem>
+      <MenuItem icon={<Kanban size={16} />} onSelect={() => navigate(`/b/${card.board_id}`)}>
+        {t.ctxNav.openBoard}
+      </MenuItem>
+      {canComplete || canToggle ? <MenuSeparator /> : null}
+      {canComplete ? (
+        <MenuItem
+          icon={<CircleCheck size={16} />}
+          onSelect={() => void requestCompleteCard({ id: card.id, board_id: card.board_id, list_id: card.list_id, title: card.title })}
+        >
+          {t.complete.action}
+        </MenuItem>
+      ) : null}
+      {canToggle ? (
+        <>
+          <MenuItem
+            icon={card.due_done ? <Circle size={16} /> : <CircleCheck size={16} />}
+            onSelect={() => setDone.mutate({ card, done: !card.due_done })}
+          >
+            {card.due_done ? t.myTasks.markUndone : t.myTasks.markDone}
+          </MenuItem>
+        </>
+      ) : null}
+    </>
   )
 }
 
@@ -424,7 +472,7 @@ function TaskRow({
  * change lands and the row slides to its new group (FLIP), so the eye can
  * follow it. Cards done by their list show a fixed check instead.
  */
-function DoneToggle({ card }: { card: MyTask }) {
+function DoneToggle({ card, canEdit }: { card: MyTask; canEdit: boolean }) {
   const t = useT().myTasks
   const setDone = useSetMyTaskDueDone()
   const [pending, setPending] = useState<boolean | null>(null)
@@ -450,6 +498,18 @@ function DoneToggle({ card }: { card: MyTask }) {
   }
   // No due date: nothing to mark, keep the column aligned.
   if (!card.due_at) return <span className="h-5 w-5 shrink-0" aria-hidden />
+  // Viewers: the state only (the group already says done or not), nothing to press.
+  if (!canEdit) {
+    return (
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden>
+        {card.due_done ? (
+          <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-success bg-success text-white">
+            <Check size={12} strokeWidth={3} />
+          </span>
+        ) : null}
+      </span>
+    )
+  }
 
   const checked = pending ?? card.due_done
   const toggle = () => {

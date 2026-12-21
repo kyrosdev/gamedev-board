@@ -19,8 +19,12 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', getLang() === 'en' ? '.' : ',')} MB`
 }
 
-export const Attachments = forwardRef<AttachmentsHandle, { card: CardDetail; workspaceId: string | undefined }>(function Attachments(
-  { card, workspaceId },
+/** `canEdit` false (viewers): download only, no upload, cover or delete. */
+export const Attachments = forwardRef<
+  AttachmentsHandle,
+  { card: CardDetail; workspaceId: string | undefined; canEdit: boolean }
+>(function Attachments(
+  { card, workspaceId, canEdit },
   ref,
 ) {
   const t = useT()
@@ -44,15 +48,17 @@ export const Attachments = forwardRef<AttachmentsHandle, { card: CardDetail; wor
 
   return (
     <>
-      <input ref={inputRef} type="file" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+      {canEdit ? <input ref={inputRef} type="file" multiple hidden onChange={(e) => onFiles(e.target.files)} /> : null}
       {card.attachments.length || upload.isPending ? (
         <section>
           <div className="mb-2 flex items-center gap-2">
             <Paperclip size={18} className="text-muted" />
             <h3 className="flex-1 text-[15px] font-semibold">{t.attachments.title}</h3>
-            <Button size="sm" onClick={() => inputRef.current?.click()}>
-              {t.attachments.add}
-            </Button>
+            {canEdit ? (
+              <Button size="sm" onClick={() => inputRef.current?.click()}>
+                {t.attachments.add}
+              </Button>
+            ) : null}
           </div>
           <ul className="space-y-2">
             {card.attachments.map((a) => (
@@ -60,6 +66,7 @@ export const Attachments = forwardRef<AttachmentsHandle, { card: CardDetail; wor
                 key={a.id}
                 a={a}
                 isCover={card.cover_attachment_id === a.id}
+                canEdit={canEdit}
                 onCover={(on) => update.mutate({ cardId: card.id, patch: { cover_attachment_id: on ? a.id : null, cover_color: null } })}
                 onDelete={() => remove.mutate(a)}
               />
@@ -75,11 +82,13 @@ export const Attachments = forwardRef<AttachmentsHandle, { card: CardDetail; wor
 function AttachmentRow({
   a,
   isCover,
+  canEdit,
   onCover,
   onDelete,
 }: {
   a: Attachment
   isCover: boolean
+  canEdit: boolean
   onCover: (on: boolean) => void
   onDelete: () => void
 }) {
@@ -117,7 +126,7 @@ function AttachmentRow({
           {formatSize(a.size_bytes)} · {formatRelative(a.created_at)}
           {isCover ? ` · ${t.attachments.cover}` : ''}
         </p>
-        {isImage ? (
+        {isImage && canEdit ? (
           <button type="button" className="text-xs text-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => onCover(!isCover)}>
             {isCover ? t.attachments.removeCover : t.attachments.useAsCover}
           </button>
@@ -126,17 +135,19 @@ function AttachmentRow({
       <IconButton label={t.attachments.download} onClick={() => downloadAttachment(a).catch(toastError)}>
         <Download size={15} />
       </IconButton>
-      <Confirm
-        title={t.attachments.deleteTitle}
-        description={t.attachments.deleteText(a.file_name)}
-        confirmLabel={t.attachments.deleteConfirm}
-        onConfirm={onDelete}
-        trigger={
-          <IconButton label={t.attachments.deleteLabel}>
-            <Trash2 size={15} />
-          </IconButton>
-        }
-      />
+      {canEdit ? (
+        <Confirm
+          title={t.attachments.deleteTitle}
+          description={t.attachments.deleteText(a.file_name)}
+          confirmLabel={t.attachments.deleteConfirm}
+          onConfirm={onDelete}
+          trigger={
+            <IconButton label={t.attachments.deleteLabel}>
+              <Trash2 size={15} />
+            </IconButton>
+          }
+        />
+      ) : null}
     </li>
   )
 }

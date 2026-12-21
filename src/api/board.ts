@@ -3,6 +3,7 @@ import { sb, unwrap } from '../lib/supabase'
 import { qk } from '../lib/keys'
 import { byPosition, keyAfterLast } from '../lib/position'
 import { useAuth } from '../hooks/auth-context'
+import { tr } from '../i18n'
 import type { Activity, Board, BoardCard, CardDetail, CardRow, Label, List } from '../lib/types'
 
 // Queries ------------------------------------------------------------------
@@ -236,13 +237,20 @@ export function nextCardPosition(qc: QueryClient, boardId: string, listId: strin
 export function useUpdateCard(boardId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ cardId, patch }: { cardId: string; patch: Partial<CardRow> }) =>
-      unwrap(await sb().from('cards').update(patch).eq('id', cardId)),
+    mutationFn: async ({ cardId, patch }: { cardId: string; patch: Partial<CardRow> }) => {
+      // RLS refuses a viewer with 0 rows and no error: make that an error so the rollback runs.
+      const rows = unwrap(await sb().from('cards').update(patch).eq('id', cardId).select('id')) as unknown[]
+      if (!rows.length) throw new Error(tr().errors.forbidden)
+    },
     onMutate: ({ cardId, patch }) => patchCardCaches(qc, boardId, cardId, patch),
     onError: (_e, _v, rollback) => rollback?.(),
     onSettled: (_d, _e, { patch }) => {
       qc.invalidateQueries({ queryKey: qk.board(boardId) })
       if (patch.board_id && patch.board_id !== boardId) qc.invalidateQueries({ queryKey: qk.board(patch.board_id) })
+      // The same card can be on screen in an update page or My tasks (card menu
+      // there); only the queries on screen refetch, so this is cheap elsewhere.
+      qc.invalidateQueries({ queryKey: qk.allReleasePages })
+      qc.invalidateQueries({ queryKey: qk.myTasks })
     },
   })
 }

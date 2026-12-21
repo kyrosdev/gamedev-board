@@ -8,7 +8,8 @@ import { useT } from '../i18n'
 import { formatRelative } from '../lib/dates'
 import { SidePanel } from './SidePanel'
 
-export function ArchivedPanel({ boardId, onClose }: { boardId: string; onClose: () => void }) {
+/** Archived cards and lists. Viewers (`canEdit` false) see them without the restore buttons. */
+export function ArchivedPanel({ boardId, canEdit, onClose }: { boardId: string; canEdit: boolean; onClose: () => void }) {
   const t = useT()
   const [tab, setTab] = useState<'cards' | 'lists'>('cards')
   const cards = useArchivedCards(boardId, tab === 'cards')
@@ -57,9 +58,11 @@ export function ArchivedPanel({ boardId, onClose }: { boardId: string; onClose: 
                     {archivedListIds.has(c.list_id) ? ` · ${t.archived.listArchived}` : ''}
                   </p>
                 </button>
-                <Button size="sm" onClick={() => updateCard.mutate({ cardId: c.id, patch: { archived_at: null } })}>
-                  <RotateCcw size={16} /> {t.archived.restore}
-                </Button>
+                {canEdit ? (
+                  <Button size="sm" onClick={() => updateCard.mutate({ cardId: c.id, patch: { archived_at: null } })}>
+                    <RotateCcw size={16} /> {t.archived.restore}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -71,9 +74,11 @@ export function ArchivedPanel({ boardId, onClose }: { boardId: string; onClose: 
           {lists.data.map((l) => (
             <li key={l.id} className="flex items-center gap-2 rounded-lg border border-line p-3">
               <p className="min-w-0 flex-1 truncate text-sm">{l.name}</p>
-              <Button size="sm" onClick={() => updateList.mutate({ listId: l.id, patch: { archived_at: null } })}>
-                <RotateCcw size={16} /> {t.archived.restore}
-              </Button>
+              {canEdit ? (
+                <Button size="sm" onClick={() => updateList.mutate({ listId: l.id, patch: { archived_at: null } })}>
+                  <RotateCcw size={16} /> {t.archived.restore}
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>

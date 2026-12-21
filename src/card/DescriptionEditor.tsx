@@ -5,21 +5,20 @@ import { Placeholder } from '@tiptap/extensions'
 import { Bold, Code, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { useT } from '../i18n'
-
-function isEmptyDoc(doc: JSONContent | null | undefined): boolean {
-  return !doc || !JSON.stringify(doc).includes('"text"')
-}
+import { isEmptyDoc } from '../lib/doc'
 
 interface DescriptionEditorProps {
   value: JSONContent | null
   onSave: (doc: JSONContent | null) => void
+  /** Viewers: the read view only, never the editor. */
+  readOnly?: boolean
 }
 
 /**
  * Read view until clicked, then an editor with Save/Cancel. Stored as
  * Tiptap JSON in cards.description.
  */
-export function DescriptionEditor({ value, onSave }: DescriptionEditorProps) {
+export function DescriptionEditor({ value, onSave, readOnly = false }: DescriptionEditorProps) {
   const t = useT()
   const [editing, setEditing] = useState(false)
 
@@ -71,6 +70,14 @@ export function DescriptionEditor({ value, onSave }: DescriptionEditorProps) {
     const doc = editor.getJSON()
     onSave(isEmptyDoc(doc) ? null : doc)
     setEditing(false)
+  }
+
+  if (readOnly) {
+    return isEmptyDoc(value) ? null : (
+      <div className="prose-editor block w-full px-0.5">
+        <EditorContent editor={editor} />
+      </div>
+    )
   }
 
   if (!editing) {

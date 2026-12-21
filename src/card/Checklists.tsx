@@ -26,12 +26,13 @@ function useChangedSinceMount<T>(value: T): boolean {
   return changed
 }
 
-export function Checklists({ card, mutations }: { card: CardDetail; mutations: Mutations }) {
+/** `canEdit` false (viewers): progress and items only, nothing to tick, rename, drag, add or delete. */
+export function Checklists({ card, mutations, canEdit }: { card: CardDetail; mutations: Mutations; canEdit: boolean }) {
   if (!card.checklists.length) return null
   return (
     <div className="space-y-6">
       {card.checklists.map((cl) => (
-        <ChecklistBlock key={cl.id} checklist={cl} m={mutations} />
+        <ChecklistBlock key={cl.id} checklist={cl} m={mutations} canEdit={canEdit} />
       ))}
     </div>
   )
@@ -57,7 +58,7 @@ export function NewChecklistForm({ card, mutations, onDone }: { card: CardDetail
   )
 }
 
-function ChecklistBlock({ checklist, m }: { checklist: Checklist; m: Mutations }) {
+function ChecklistBlock({ checklist, m, canEdit }: { checklist: Checklist; m: Mutations; canEdit: boolean }) {
   const t = useT()
   const total = checklist.items.length
   const done = checklist.items.filter((i) => i.done).length
@@ -115,6 +116,8 @@ function ChecklistBlock({ checklist, m }: { checklist: Checklist; m: Mutations }
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
             }}
           />
+        ) : !canEdit ? (
+          <h3 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{checklist.title}</h3>
         ) : (
           <h3 className="min-w-0 flex-1">
             <button type="button" className="max-w-full truncate text-left text-[15px] font-semibold" onClick={() => {
@@ -125,17 +128,19 @@ function ChecklistBlock({ checklist, m }: { checklist: Checklist; m: Mutations }
             </button>
           </h3>
         )}
-        <Confirm
-          title={t.checklist.deleteTitle}
-          description={t.checklist.deleteText(checklist.title)}
-          confirmLabel={t.checklist.deleteConfirm}
-          onConfirm={() => m.deleteChecklist.mutate(checklist.id)}
-          trigger={
-            <Button size="sm" variant="ghost">
-              {t.common.delete}
-            </Button>
-          }
-        />
+        {canEdit ? (
+          <Confirm
+            title={t.checklist.deleteTitle}
+            description={t.checklist.deleteText(checklist.title)}
+            confirmLabel={t.checklist.deleteConfirm}
+            onConfirm={() => m.deleteChecklist.mutate(checklist.id)}
+            trigger={
+              <Button size="sm" variant="ghost">
+                {t.common.delete}
+              </Button>
+            }
+          />
+        ) : null}
       </div>
       <div className="mb-2 flex items-center gap-2.5 pl-0.5">
         <span className={`w-9 font-mono text-xs tabular-nums transition-colors duration-(--dur-base) ${pct === 100 ? 'text-success' : 'text-muted'}`}>{pct}%</span>
@@ -154,10 +159,10 @@ function ChecklistBlock({ checklist, m }: { checklist: Checklist; m: Mutations }
       </div>
       <ul>
         {items.map((item) => (
-          <ItemRow key={item.id} item={item} m={m} />
+          <ItemRow key={item.id} item={item} m={m} canEdit={canEdit} />
         ))}
       </ul>
-      {adding ? (
+      {!canEdit ? null : adding ? (
         <AddItem checklist={checklist} m={m} onClose={() => setAdding(false)} />
       ) : (
         <Button size="sm" className="mt-1 ml-8" onClick={() => setAdding(true)}>
@@ -168,7 +173,7 @@ function ChecklistBlock({ checklist, m }: { checklist: Checklist; m: Mutations }
   )
 }
 
-function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
+function ItemRow({ item, m, canEdit }: { item: ChecklistItem; m: Mutations; canEdit: boolean }) {
   const t = useT()
   const ref = useRef<HTMLLIElement>(null)
   const handleRef = useRef<HTMLSpanElement>(null)
@@ -180,7 +185,7 @@ function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
   useEffect(() => {
     const el = ref.current
     const handle = handleRef.current
-    if (!el || !handle) return
+    if (!canEdit || !el || !handle) return
     const data = { type: 'checklist-item', itemId: item.id, checklistId: item.checklist_id }
     return combine(
       draggable({
@@ -199,7 +204,7 @@ function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
         onDrop: () => setEdge(null),
       }),
     )
-  }, [item.id, item.checklist_id])
+  }, [item.id, item.checklist_id, canEdit])
 
   const toggled = useChangedSinceMount(item.done)
 
@@ -213,13 +218,18 @@ function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
   return (
     <li ref={ref} className={`group relative flex items-start gap-1 rounded-lg py-0.5 ${dragging ? 'opacity-40' : ''}`}>
       {edge === 'top' ? <span className="absolute -top-px right-0 left-8 h-[2px] rounded-full bg-accent" /> : null}
-      <span ref={handleRef} className="mt-1.5 cursor-grab text-faint opacity-0 group-hover:opacity-100 active:cursor-grabbing" aria-hidden>
+      <span
+        ref={handleRef}
+        className={`mt-1.5 text-faint opacity-0 ${canEdit ? 'cursor-grab group-hover:opacity-100 active:cursor-grabbing' : ''}`}
+        aria-hidden
+      >
         <GripVertical size={14} />
       </span>
-      <label className="relative mt-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center">
+      <label className={`relative mt-1 flex h-6 w-6 shrink-0 items-center justify-center ${canEdit ? 'cursor-pointer' : ''}`}>
         <input
           type="checkbox"
           checked={item.done}
+          disabled={!canEdit}
           onChange={(e) => m.updateItem.mutate({ item, patch: { done: e.target.checked } })}
           className="peer sr-only"
           aria-label={item.text}
@@ -254,6 +264,8 @@ function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
             }}
           />
         </div>
+      ) : !canEdit ? (
+        <p className={`min-w-0 flex-1 px-2 py-1 text-sm break-words ${item.done ? 'text-muted line-through' : ''}`}>{item.text}</p>
       ) : (
         <button
           type="button"
@@ -266,7 +278,7 @@ function ItemRow({ item, m }: { item: ChecklistItem; m: Mutations }) {
           {item.text}
         </button>
       )}
-      {!editing ? (
+      {!editing && canEdit ? (
         <IconButton label={t.checklist.deleteItem} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => m.deleteItem.mutate(item)}>
           <Trash2 size={14} />
         </IconButton>

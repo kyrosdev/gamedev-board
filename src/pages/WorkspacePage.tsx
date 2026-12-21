@@ -5,12 +5,14 @@ import { useReleases } from '../api/releases'
 import { useBoards, useMyWorkspaces, useStars, useUpdateBoard, useWorkspace } from '../api/workspaces'
 import { useT } from '../i18n'
 import { FocusSelector } from '../board/BoardHeader'
+import { BoardContextMenu } from '../components/boards/BoardContextMenu'
 import { BoardTile, CreateBoardTile } from '../components/boards/BoardTile'
 import { CreateBoardDialog } from '../components/boards/CreateBoardDialog'
 import { Button } from '../components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { backgroundStyle } from '../lib/backgrounds'
 import { WorkspaceHeader } from './WorkspaceHeader'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useHotkeys } from '../hooks/useHotkeys'
 import { useLiveTopic } from '../hooks/useLiveTopic'
 import { resolveReleaseFocus, useReleaseFocus } from '../lib/focus'
@@ -26,7 +28,9 @@ export function WorkspacePage() {
   const stars = useStars()
   const update = useUpdateBoard()
   const [params, setParams] = useSearchParams()
-  const creating = params.get('novo') === '1'
+  // Viewers cannot create boards: no tile, no button, and ?novo=1 opens nothing.
+  const canEdit = useCanEdit(wsId)
+  const creating = canEdit && params.get('novo') === '1'
   const setCreating = (o: boolean) => setParams(o ? { novo: '1' } : {}, { replace: true })
   const [showArchived, setShowArchived] = useState(false)
   useLiveTopic(wsId ? `workspace:${wsId}` : null, [qk.workspaces, qk.workspace(wsId)])
@@ -99,9 +103,11 @@ export function WorkspacePage() {
           icon={<Kanban size={32} />}
           title={t.emptyTitle}
           action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              {t.createBoard}
-            </Button>
+            canEdit ? (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                {t.createBoard}
+              </Button>
+            ) : undefined
           }
         >
           {t.emptyText}
@@ -111,7 +117,7 @@ export function WorkspacePage() {
           {ordered.map((b) => (
             <BoardTile key={b.id} board={b} starred={starredSet.has(b.id)} />
           ))}
-          <CreateBoardTile label={t.newBoard} onClick={() => setCreating(true)} />
+          {canEdit ? <CreateBoardTile label={t.newBoard} onClick={() => setCreating(true)} /> : null}
         </div>
       )}
 
@@ -129,22 +135,26 @@ export function WorkspacePage() {
           {showArchived ? (
             <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
               {archived.map((b) => (
-                <li key={b.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="h-6 w-8 shrink-0 rounded-md" style={backgroundStyle(b.background).style} />
-                  <Link to={`/b/${b.id}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
-                    {b.name}
-                  </Link>
-                  <Button size="sm" onClick={() => update.mutate({ board: b, patch: { archived_at: null } })}>
-                    <RotateCcw size={14} /> {t.restore}
-                  </Button>
-                </li>
+                <BoardContextMenu key={b.id} board={b} starred={starredSet.has(b.id)}>
+                  <li className="flex items-center gap-3 px-3 py-2.5">
+                    <span className="h-6 w-8 shrink-0 rounded-md" style={backgroundStyle(b.background).style} />
+                    <Link to={`/b/${b.id}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
+                      {b.name}
+                    </Link>
+                    {canEdit ? (
+                      <Button size="sm" onClick={() => update.mutate({ board: b, patch: { archived_at: null } })}>
+                        <RotateCcw size={14} /> {t.restore}
+                      </Button>
+                    ) : null}
+                  </li>
+                </BoardContextMenu>
               ))}
             </ul>
           ) : null}
         </section>
       ) : null}
 
-      <CreateBoardDialog wsId={wsId} open={creating} onOpenChange={setCreating} />
+      {canEdit ? <CreateBoardDialog wsId={wsId} open={creating} onOpenChange={setCreating} /> : null}
     </div>
   )
 }

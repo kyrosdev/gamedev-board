@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   ChevronDown,
@@ -10,12 +10,14 @@ import {
   Menu as MenuIcon,
   Milestone,
   Moon,
+  Pencil,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Settings,
   Shield,
   Sun,
+  Trash2,
   User,
   Users,
 } from 'lucide-react'
@@ -27,11 +29,13 @@ import { Avatar } from '../components/ui/Avatar'
 import { IconButton } from '../components/ui/Button'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch'
 import { MotionSwitch } from '../components/ui/MotionSwitch'
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
+import { ContextMenu, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
 import { WorkspaceIcon } from '../components/workspaces/WorkspaceIcon'
-import { useMyWorkspaces, type MyWorkspace } from '../api/workspaces'
+import { useMyWorkspaces, useRenameWorkspace, type MyWorkspace } from '../api/workspaces'
+import { RenameDialog } from '../components/ui/RenameDialog'
 import { useMyTasks } from '../api/releases'
 import { isCardDone } from '../lib/done'
+import { canManageWorkspace } from '../lib/roles'
 import { useT } from '../i18n'
 import { SearchDialog } from './SearchDialog'
 import { useLiveTopic, useLiveTopics } from '../hooks/useLiveTopic'
@@ -238,9 +242,11 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
         </NavLink>
         <div className="my-2 h-px w-6 bg-line" />
         {(workspaces.data ?? []).map((ws) => (
-          <NavLink key={ws.id} to={`/w/${ws.id}`} title={ws.name} aria-label={ws.name} className="rounded-lg p-1 transition-colors duration-(--dur-fast) hover:bg-hover">
-            <WorkspaceIcon ws={ws} size={28} />
-          </NavLink>
+          <WorkspaceContextMenu key={ws.id} ws={ws}>
+            <NavLink to={`/w/${ws.id}`} title={ws.name} aria-label={ws.name} className="rounded-lg p-1 transition-colors duration-(--dur-fast) hover:bg-hover">
+              <WorkspaceIcon ws={ws} size={28} />
+            </NavLink>
+          </WorkspaceContextMenu>
         ))}
         {onToggle ? (
           <div className="mt-auto pt-2">
@@ -301,20 +307,22 @@ function SidebarWorkspace({ ws, open, onToggle }: { ws: MyWorkspace; open: boole
   const sub = ({ isActive }: { isActive: boolean }) => `${navActive({ isActive })} pl-9`
   return (
     <li>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-label={t.shell.toggleWorkspace(ws.name)}
-        className={`${navRow} w-full text-fg`}
-      >
-        <WorkspaceIcon ws={ws} size={20} />
-        <span className="min-w-0 flex-1 truncate text-left">{ws.name}</span>
-        <ChevronDown
-          size={16}
-          className={`shrink-0 text-faint transition-transform duration-(--dur-base) ease-(--ease-out) ${open ? '' : '-rotate-90'}`}
-        />
-      </button>
+      <WorkspaceContextMenu ws={ws}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={t.shell.toggleWorkspace(ws.name)}
+          className={`${navRow} w-full text-fg`}
+        >
+          <WorkspaceIcon ws={ws} size={20} />
+          <span className="min-w-0 flex-1 truncate text-left">{ws.name}</span>
+          <ChevronDown
+            size={16}
+            className={`shrink-0 text-faint transition-transform duration-(--dur-base) ease-(--ease-out) ${open ? '' : '-rotate-90'}`}
+          />
+        </button>
+      </WorkspaceContextMenu>
       <div className={`grid transition-[grid-template-rows,opacity] duration-(--dur-base) ease-(--ease-out) ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
         <div className="overflow-hidden">
           <div className="space-y-0.5 py-0.5">
@@ -338,6 +346,67 @@ function SidebarWorkspace({ ws, open, onToggle }: { ws: MyWorkspace; open: boole
         </div>
       </div>
     </li>
+  )
+}
+
+/** Right-click menu around a sidebar workspace (open and collapsed sidebar), with its rename dialog. */
+function WorkspaceContextMenu({ ws, children }: { ws: MyWorkspace; children: ReactNode }) {
+  const t = useT()
+  // Lives here, not in the menu items: those unmount when the menu closes.
+  const [renaming, setRenaming] = useState(false)
+  const rename = useRenameWorkspace(ws.id)
+  return (
+    <>
+      <RenameDialog
+        open={renaming}
+        onOpenChange={setRenaming}
+        title={t.workspaceHeader.rename}
+        label={t.workspaceHeader.name}
+        value={ws.name}
+        onSave={(name) => rename.mutate(name)}
+      />
+      <ContextMenu menu={<WorkspaceNavItems ws={ws} onRename={() => requestAnimationFrame(() => setRenaming(true))} />}>{children}</ContextMenu>
+    </>
+  )
+}
+
+/**
+ * Right-click menu of a sidebar workspace: its pages, then rename (managers)
+ * and delete (site admins; it opens Settings, where deleting asks for the name).
+ */
+function WorkspaceNavItems({ ws, onRename }: { ws: MyWorkspace; onRename: () => void }) {
+  const t = useT()
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const canManage = canManageWorkspace(ws, !!profile?.is_admin)
+  return (
+    <>
+      <MenuItem icon={<Kanban size={16} />} onSelect={() => navigate(`/w/${ws.id}`)}>
+        {t.workspaceHeader.boards}
+      </MenuItem>
+      <MenuItem icon={<Milestone size={16} />} onSelect={() => navigate(`/w/${ws.id}/updates`)}>
+        {t.releases.updates}
+      </MenuItem>
+      <MenuItem icon={<Users size={16} />} onSelect={() => navigate(`/w/${ws.id}/members`)}>
+        {t.workspaceHeader.members}
+      </MenuItem>
+      <MenuItem icon={<Settings size={16} />} onSelect={() => navigate(`/w/${ws.id}/settings`)}>
+        {t.workspaceHeader.settings}
+      </MenuItem>
+      {canManage ? (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={<Pencil size={16} />} onSelect={onRename}>
+            {t.workspaceHeader.rename}
+          </MenuItem>
+          {profile?.is_admin ? (
+            <MenuItem danger icon={<Trash2 size={16} />} onSelect={() => navigate(`/w/${ws.id}/settings`)}>
+              {t.workspaceHeader.delete}
+            </MenuItem>
+          ) : null}
+        </>
+      ) : null}
+    </>
   )
 }
 

@@ -15,6 +15,7 @@ import { sb, unwrap } from '../lib/supabase'
 import type { Board } from '../lib/types'
 import { useLiveTopic } from '../hooks/useLiveTopic'
 import { useAuth } from '../hooks/auth-context'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { qk } from '../lib/keys'
 
 export function HomePage() {
@@ -99,6 +100,8 @@ export function HomePage() {
 function WorkspaceSection({ ws, stars }: { ws: MyWorkspace; stars: Set<string> | undefined }) {
   const t = useT().home
   const boards = useBoards(ws.id)
+  // Viewers get no "Novo quadro" tile.
+  const canEdit = useCanEdit(ws.id)
   useLiveTopic(`workspace:${ws.id}`, [qk.workspaces, qk.workspace(ws.id), ['starred-boards']])
   const open = (boards.data ?? []).filter((b) => !b.archived_at)
   return (
@@ -119,17 +122,21 @@ function WorkspaceSection({ ws, stars }: { ws: MyWorkspace; stars: Set<string> |
         </div>
       ) : boards.isError ? (
         <ErrorState error={boards.error} onRetry={() => boards.refetch()} />
+      ) : !canEdit && open.length === 0 ? (
+        <p className="text-sm text-faint">{t.noBoards}</p>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {open.map((b) => (
             <BoardTile key={b.id} board={b} starred={stars?.has(b.id) ?? false} />
           ))}
-          <Link
-            to={`/w/${ws.id}?novo=1`}
-            className="flex min-h-35 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-sm text-muted transition-[background-color,color,border-color] duration-(--dur-fast) hover:border-accent hover:bg-accent-soft hover:text-accent-text"
-          >
-            <Plus size={16} /> {t.newBoard}
-          </Link>
+          {canEdit ? (
+            <Link
+              to={`/w/${ws.id}?novo=1`}
+              className="flex min-h-35 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-sm text-muted transition-[background-color,color,border-color] duration-(--dur-fast) hover:border-accent hover:bg-accent-soft hover:text-accent-text"
+            >
+              <Plus size={16} /> {t.newBoard}
+            </Link>
+          ) : null}
         </div>
       )}
     </section>

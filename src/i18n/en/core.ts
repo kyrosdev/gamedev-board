@@ -112,7 +112,7 @@ export const core: typeof Pt = {
   dates: {
     now: 'now',
   },
-  roles: { owner: 'Owner', admin: 'Admin', member: 'Member' },
+  roles: { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' },
   backgrounds: {
     slate: 'Graphite',
     moss: 'Moss',

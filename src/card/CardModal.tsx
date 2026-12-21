@@ -26,18 +26,21 @@ import { Button } from '../components/ui/Button'
 import { Confirm } from '../components/ui/Confirm'
 import { Pop } from '../components/ui/Pop'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { isTypingTarget } from '../hooks/useHotkeys'
 import { useT } from '../i18n'
 import { formatDateTime, formatShortDate } from '../lib/dates'
-import { doneDueState } from '../lib/done'
+import { doneDueState, isCardDone } from '../lib/done'
 import { labelCss, labelInkFor } from '../lib/palette'
 import type { CardDetail, Label, List, PersonRef, WorkspaceMember } from '../lib/types'
 import { Attachments, type AttachmentsHandle } from './Attachments'
 import { Checklists, NewChecklistForm } from './Checklists'
 import { Comments } from './Comments'
 import { DescriptionEditor } from './DescriptionEditor'
+import { isEmptyDoc } from '../lib/doc'
 import { CoverPicker, DatesPicker, LabelPicker, MemberPicker, MovePicker } from './pickers'
 import { ReleasePicker } from './ReleasePicker'
+import { requestCompleteCard } from './completeCard'
 
 interface CardModalProps {
   boardId: string
@@ -155,6 +158,8 @@ function CardBody({
   onClose,
 }: CardModalProps & { card: CardDetail; onClose: () => void }) {
   const t = useT()
+  // Viewers read and comment only: every edit control below is hidden or disabled.
+  const canEdit = useCanEdit(workspaceId)
   const update = useUpdateCard(card.board_id)
   const del = useDeleteCard(card.board_id)
   const checklistMutations = useChecklistMutations(card.board_id, card.id)
@@ -204,7 +209,8 @@ function CardBody({
         <div className="flex items-start gap-3 pr-10">
           <CreditCard size={20} className="mt-1.5 shrink-0 text-muted" />
           <div className="min-w-0 flex-1">
-            <Dialog.Title className="sr-only">{card.title}</Dialog.Title>
+            <Dialog.Title className={canEdit ? 'sr-only' : 'text-xl leading-snug font-semibold break-words'}>{card.title}</Dialog.Title>
+            {canEdit ? (
             <textarea
                 value={title}
                 rows={1}
@@ -220,6 +226,7 @@ function CardBody({
                 }}
                 className="field-sizing-content -mx-1.5 block w-full resize-none rounded-md bg-transparent px-1.5 py-0.5 text-xl leading-snug font-semibold outline-none focus:bg-surface focus:ring-2 focus:ring-accent"
               />
+            ) : null}
             <p className="mt-0.5 text-[13px] text-muted">
               {t.card.inList} <span className="font-medium text-fg">{list?.name ?? ''}</span>
               {list?.is_done ? (
@@ -231,7 +238,7 @@ function CardBody({
           </div>
         </div>
 
-        <div className="mt-6 grid gap-8 md:grid-cols-[1fr_180px]">
+        <div className={`mt-6 grid gap-8 ${canEdit ? 'md:grid-cols-[1fr_180px]' : ''}`}>
           <div className="min-w-0 space-y-7">
             {cardMembers.length || cardLabels.length || release || card.due_at || card.start_at ? (
               <div className="flex flex-wrap gap-x-6 gap-y-4 pl-8">
@@ -261,6 +268,7 @@ function CardBody({
                 ) : null}
                 {release && workspaceId ? (
                   <Meta title={t.releases.update}>
+                    {canEdit ? (
                     <ReleasePicker
                       card={card}
                       workspaceId={workspaceId}
@@ -270,6 +278,11 @@ function CardBody({
                         </button>
                       }
                     />
+                    ) : (
+                      <span className="block max-w-56">
+                        <ReleaseChip release={release} full />
+                      </span>
+                    )}
                   </Meta>
                 ) : null}
                 {card.start_at ? <Meta title={t.card.start}>
@@ -281,6 +294,7 @@ function CardBody({
                       <input
                         type="checkbox"
                         checked={card.due_done}
+                        disabled={!canEdit}
                         onChange={(e) => update.mutate({ cardId: card.id, patch: { due_done: e.target.checked } })}
                         className="h-4 w-4 accent-[var(--accent)]"
                         aria-label={t.card.markDueDone}
@@ -299,6 +313,7 @@ function CardBody({
               </div>
             ) : null}
 
+            {canEdit || !isEmptyDoc(card.description) ? (
             <section>
               <div className="mb-2 flex items-center gap-2">
                 <AlignLeft size={18} className="text-muted" />
@@ -307,16 +322,19 @@ function CardBody({
               <div className="pl-8">
                 <DescriptionEditor
                   value={card.description}
+                  readOnly={!canEdit}
                   onSave={(doc) => update.mutate({ cardId: card.id, patch: { description: doc } })}
                 />
               </div>
             </section>
+            ) : null}
 
-            <Checklists card={card} mutations={checklistMutations} />
-            <Attachments ref={attachmentsRef} card={card} workspaceId={workspaceId} />
+            <Checklists card={card} mutations={checklistMutations} canEdit={canEdit} />
+            <Attachments ref={attachmentsRef} card={card} workspaceId={workspaceId} canEdit={canEdit} />
             <Comments card={card} people={people} />
           </div>
 
+          {canEdit ? (
           <aside className="space-y-4">
             <ActionGroup title={t.card.addToCard}>
               <MemberPicker card={card} members={members} trigger={<SideButton icon={<Users size={15} />}>{t.card.members}</SideButton>} />
@@ -339,6 +357,11 @@ function CardBody({
               <CoverPicker card={card} workspaceId={workspaceId} trigger={<SideButton icon={<CreditCard size={15} />}>{t.card.cover}</SideButton>} />
             </ActionGroup>
             <ActionGroup title={t.card.actions}>
+              {!archived && !isCardDone(card, list) ? (
+                <SideButton icon={<CircleCheck size={15} />} onClick={() => void requestCompleteCard(card)}>
+                  {t.complete.action}
+                </SideButton>
+              ) : null}
               {workspaceId ? (
                 <MovePicker card={card} workspaceId={workspaceId} trigger={<SideButton icon={<ArrowRight size={15} />}>{t.card.move}</SideButton>} />
               ) : null}
@@ -369,6 +392,7 @@ function CardBody({
               )}
             </ActionGroup>
           </aside>
+          ) : null}
         </div>
       </div>
     </div>

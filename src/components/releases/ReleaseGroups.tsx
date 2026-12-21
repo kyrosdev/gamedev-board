@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CircleCheck, CircleDashed, Kanban, UserX } from 'lucide-react'
 import { CardTile } from '../../board/CardTile'
+import { useCanEdit } from '../../hooks/useCanEdit'
 import { useT } from '../../i18n'
 import { doneCount, isCardDone } from '../../lib/done'
 import type { Label, PersonRef, ReleaseCard } from '../../lib/types'
+import { requestCompleteCard } from '../../card/completeCard'
 import { Avatar } from '../ui/Avatar'
 import { ProgressBar } from './ReleaseBits'
 
@@ -14,6 +16,8 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start g
 
 interface ReleaseGroupsProps {
   mode: GroupMode
+  /** Workspace of the update: viewers get no "Concluir" button. */
+  wsId: string
   /** Sorted board > list > card (useReleaseCards). */
   cards: ReleaseCard[]
   labels: Map<string, Label>
@@ -30,19 +34,48 @@ export function ReleaseGroups(props: ReleaseGroupsProps) {
   const { mode, cards } = props
   const t = useT()
   const s = t.releasePages
+  const canEdit = useCanEdit(props.wsId)
 
-  const tile = (c: ReleaseCard, keyPrefix = '') => (
-    <CardTile
-      key={keyPrefix + c.id}
-      card={c}
-      labels={props.labels}
-      people={props.people}
-      labelsExpanded={props.labelsExpanded}
-      onToggleLabels={props.onToggleLabels}
-      listDone={c.list.is_done}
-      draggable={false}
-    />
-  )
+  const complete = async (c: ReleaseCard) => {
+    if (!(await requestCompleteCard(c))) return
+    // The button is gone with the pending card: keep focus on the card tile (unless it went elsewhere).
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return
+      document.querySelector<HTMLElement>(`[data-card-id="${c.id}"] [role="button"]`)?.focus({ preventScroll: true })
+    })
+  }
+
+  const tile = (c: ReleaseCard, keyPrefix = '') => {
+    const cardTile = (
+      <CardTile
+        key={keyPrefix + c.id}
+        card={c}
+        labels={props.labels}
+        people={props.people}
+        labelsExpanded={props.labelsExpanded}
+        onToggleLabels={props.onToggleLabels}
+        listDone={c.list.is_done}
+        draggable={false}
+        canEdit={canEdit}
+      />
+    )
+    if (!canEdit || isCardDone(c, c.list)) return cardTile
+    // Pending: a "Concluir" check over the tile's corner (hover on desktop, always on touch, focusable).
+    return (
+      <div key={keyPrefix + c.id} className="group/complete relative">
+        {cardTile}
+        <button
+          type="button"
+          aria-label={t.complete.actionLabel(c.title)}
+          title={t.complete.action}
+          onClick={() => void complete(c)}
+          className="absolute top-1.5 right-1.5 z-10 flex size-7 items-center justify-center rounded-md border border-line bg-surface text-muted opacity-0 shadow-tile transition-[opacity,background-color,color] duration-(--dur-fast) group-hover/complete:opacity-100 hover:bg-success-soft hover:text-success focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:opacity-100"
+        >
+          <CircleCheck size={15} />
+        </button>
+      </div>
+    )
+  }
   const tiles = (list: ReleaseCard[], keyPrefix = '') => (
     <div className={GRID}>{list.map((c) => tile(c, keyPrefix))}</div>
   )

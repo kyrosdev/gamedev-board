@@ -9,11 +9,13 @@ import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import { AlignLeft, CheckSquare, CircleCheck, Clock, MessageSquare, Paperclip } from 'lucide-react'
 import { useSignedUrl } from '../api/card'
 import { Avatar } from '../components/ui/Avatar'
+import { ContextMenu } from '../components/ui/Menu'
 import { useT } from '../i18n'
 import { formatShortDate, type DueState } from '../lib/dates'
 import { doneDueState, isCardDone } from '../lib/done'
 import { colorName, labelCss, labelInkFor } from '../lib/palette'
 import type { BoardCard, Label, PersonRef, Release } from '../lib/types'
+import { CardMenuItems } from './CardMenu'
 import { asDragData } from './dnd'
 
 interface CardTileProps {
@@ -30,6 +32,8 @@ interface CardTileProps {
   listDone?: boolean
   /** False outside a board (update page): no drag and no drop lines, since nothing handles the drop. */
   draggable?: boolean
+  /** False for viewers: no drag and drop, right-click menu only opens and copies the link. */
+  canEdit?: boolean
 }
 
 // Quiet due chips: a soft tint and a small colored icon, never a saturated fill.
@@ -49,8 +53,10 @@ export function CardTile({
   release,
   dimmed,
   listDone = false,
-  draggable: canDrag = true,
+  draggable: dragAllowed = true,
+  canEdit = true,
 }: CardTileProps) {
+  const canDrag = dragAllowed && canEdit
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -121,119 +127,121 @@ export function CardTile({
   return (
     <div className="relative" data-card-id={card.id}>
       {edge === 'top' ? <DropLine className="-top-1.25" /> : null}
-      <div
-        ref={ref}
-        role="button"
-        tabIndex={0}
-        onClick={open}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') open()
-        }}
-        className={`group relative overflow-hidden rounded-lg bg-tile shadow-tile outline-none transition-[background-color,opacity] duration-150 hover:bg-tile-hover focus-visible:ring-2 focus-visible:ring-accent ${dragging ? 'opacity-40' : dimmed ? 'opacity-45 hover:opacity-100 focus-visible:opacity-100' : ''}`}
-      >
-        {full && coverImage ? (
-          <div className="relative">
-            <CoverImage path={coverImage} full />
-            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 via-black/35 to-transparent px-3 pt-8 pb-2">
-              <p className="text-sm leading-snug font-medium break-words text-white">{card.title}</p>
+      <ContextMenu menu={<CardMenuItems card={card} onOpen={open} listDone={listDone} canEdit={canEdit} />}>
+        <div
+          ref={ref}
+          role="button"
+          tabIndex={0}
+          onClick={open}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') open()
+          }}
+          className={`group relative overflow-hidden rounded-lg bg-tile shadow-tile outline-none transition-[background-color,opacity] duration-150 hover:bg-tile-hover data-[state=open]:bg-tile-hover focus-visible:ring-2 focus-visible:ring-accent ${dragging ? 'opacity-40' : dimmed ? 'opacity-45 hover:opacity-100 focus-visible:opacity-100' : ''}`}
+        >
+          {full && coverImage ? (
+            <div className="relative">
+              <CoverImage path={coverImage} full />
+              <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 via-black/35 to-transparent px-3 pt-8 pb-2">
+                <p className="text-sm leading-snug font-medium break-words text-white">{card.title}</p>
+              </div>
             </div>
-          </div>
-        ) : full && coverColor ? (
-          <div className="px-3 pt-8 pb-2" style={{ background: labelCss(coverColor), color: labelInkFor(coverColor) }}>
-            <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
-          </div>
-        ) : (
-          <>
-            {coverImage ? (
-              <CoverImage path={coverImage} />
-            ) : coverColor ? (
-              <div className="h-8" style={{ background: labelCss(coverColor) }} />
-            ) : null}
-            <div className="px-3 py-2">
-              {cardLabels.length ? (
-                <div className="mb-2 flex flex-wrap gap-1">
-                  {cardLabels.map((l) => (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onToggleLabels()
-                      }}
-                      title={l.name || colorName(l.color, t.labelColors)}
-                      className={`rounded-sm text-xs font-medium transition-[height,padding] duration-150 ${labelsExpanded ? 'h-5 min-w-10 px-2 leading-5' : 'h-2 w-10'}`}
-                      style={{ background: labelCss(l.color), color: labelInkFor(l.color) }}
-                    >
-                      {labelsExpanded ? l.name || '\u00a0' : <span className="sr-only">{l.name || colorName(l.color, t.labelColors)}</span>}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              <p className="text-sm leading-snug break-words">{card.title}</p>
-              {hasBadges ? (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  {release ? <ReleaseChip release={release} /> : null}
-                  {doneMark ? (
-                    <span className="inline-flex h-6 items-center" title={t.cardTile.done}>
-                      <CircleCheck size={16} className="text-success" />
-                    </span>
-                  ) : null}
-                  {due && card.due_at ? (
-                    <span
-                      className={`inline-flex h-6 items-center gap-1 rounded-md font-mono tabular-nums ${dueTone[due].chip}`}
-                      title={due === 'overdue' ? t.cardTile.overdue : due === 'soon' ? t.cardTile.soon : due === 'done' ? t.cardTile.done : t.cardTile.due}
-                    >
-                      {due === 'done' ? (
-                        <CircleCheck size={16} className={dueTone[due].icon} />
-                      ) : (
-                        <Clock size={16} className={dueTone[due].icon} />
-                      )}
-                      {formatShortDate(card.due_at)}
-                    </span>
-                  ) : null}
-                  {hasDescription ? (
-                    <span className="inline-flex h-6 items-center" title={t.cardTile.hasDescription}>
-                      <AlignLeft size={16} />
-                    </span>
-                  ) : null}
-                  {card.checklist_total ? (
-                    <span
-                      className={`inline-flex h-6 items-center gap-1 rounded-md font-mono tabular-nums ${checklistComplete ? 'bg-success-soft px-1.5 text-fg' : ''}`}
-                      title={t.cardTile.checklist}
-                    >
-                      <CheckSquare size={16} className={checklistComplete ? 'text-success' : ''} />
-                      {card.checklist_done}/{card.checklist_total}
-                    </span>
-                  ) : null}
-                  {card.comment_count ? (
-                    <span className="inline-flex h-6 items-center gap-1 font-mono tabular-nums" title={t.cardTile.comments}>
-                      <MessageSquare size={16} />
-                      {card.comment_count}
-                    </span>
-                  ) : null}
-                  {card.attachment_count ? (
-                    <span className="inline-flex h-6 items-center gap-1 font-mono tabular-nums" title={t.cardTile.attachments}>
-                      <Paperclip size={16} />
-                      {card.attachment_count}
-                    </span>
-                  ) : null}
-                  {members.length ? (
-                    <span className="ml-auto flex -space-x-1.5">
-                      {members.slice(0, 4).map((m) => (
-                        <Avatar key={m.id} name={m.display_name} color={m.avatar_color} path={m.avatar_path} size={24} className="ring-2 ring-tile" />
-                      ))}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
+          ) : full && coverColor ? (
+            <div className="px-3 pt-8 pb-2" style={{ background: labelCss(coverColor), color: labelInkFor(coverColor) }}>
+              <p className="text-sm leading-snug font-medium break-words">{card.title}</p>
             </div>
-          </>
-        )}
-        {/* Full covers hide the tile surface, so hover darkens the cover instead. */}
-        {full ? (
-          <span aria-hidden className="pointer-events-none absolute inset-0 transition-[background-color] duration-150 group-hover:bg-black/5" />
-        ) : null}
-      </div>
+          ) : (
+            <>
+              {coverImage ? (
+                <CoverImage path={coverImage} />
+              ) : coverColor ? (
+                <div className="h-8" style={{ background: labelCss(coverColor) }} />
+              ) : null}
+              <div className="px-3 py-2">
+                {cardLabels.length ? (
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {cardLabels.map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onToggleLabels()
+                        }}
+                        title={l.name || colorName(l.color, t.labelColors)}
+                        className={`rounded-sm text-xs font-medium transition-[height,padding] duration-150 ${labelsExpanded ? 'h-5 min-w-10 px-2 leading-5' : 'h-2 w-10'}`}
+                        style={{ background: labelCss(l.color), color: labelInkFor(l.color) }}
+                      >
+                        {labelsExpanded ? l.name || '\u00a0' : <span className="sr-only">{l.name || colorName(l.color, t.labelColors)}</span>}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <p className="text-sm leading-snug break-words">{card.title}</p>
+                {hasBadges ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    {release ? <ReleaseChip release={release} /> : null}
+                    {doneMark ? (
+                      <span className="inline-flex h-6 items-center" title={t.cardTile.done}>
+                        <CircleCheck size={16} className="text-success" />
+                      </span>
+                    ) : null}
+                    {due && card.due_at ? (
+                      <span
+                        className={`inline-flex h-6 items-center gap-1 rounded-md font-mono tabular-nums ${dueTone[due].chip}`}
+                        title={due === 'overdue' ? t.cardTile.overdue : due === 'soon' ? t.cardTile.soon : due === 'done' ? t.cardTile.done : t.cardTile.due}
+                      >
+                        {due === 'done' ? (
+                          <CircleCheck size={16} className={dueTone[due].icon} />
+                        ) : (
+                          <Clock size={16} className={dueTone[due].icon} />
+                        )}
+                        {formatShortDate(card.due_at)}
+                      </span>
+                    ) : null}
+                    {hasDescription ? (
+                      <span className="inline-flex h-6 items-center" title={t.cardTile.hasDescription}>
+                        <AlignLeft size={16} />
+                      </span>
+                    ) : null}
+                    {card.checklist_total ? (
+                      <span
+                        className={`inline-flex h-6 items-center gap-1 rounded-md font-mono tabular-nums ${checklistComplete ? 'bg-success-soft px-1.5 text-fg' : ''}`}
+                        title={t.cardTile.checklist}
+                      >
+                        <CheckSquare size={16} className={checklistComplete ? 'text-success' : ''} />
+                        {card.checklist_done}/{card.checklist_total}
+                      </span>
+                    ) : null}
+                    {card.comment_count ? (
+                      <span className="inline-flex h-6 items-center gap-1 font-mono tabular-nums" title={t.cardTile.comments}>
+                        <MessageSquare size={16} />
+                        {card.comment_count}
+                      </span>
+                    ) : null}
+                    {card.attachment_count ? (
+                      <span className="inline-flex h-6 items-center gap-1 font-mono tabular-nums" title={t.cardTile.attachments}>
+                        <Paperclip size={16} />
+                        {card.attachment_count}
+                      </span>
+                    ) : null}
+                    {members.length ? (
+                      <span className="ml-auto flex -space-x-1.5">
+                        {members.slice(0, 4).map((m) => (
+                          <Avatar key={m.id} name={m.display_name} color={m.avatar_color} path={m.avatar_path} size={24} className="ring-2 ring-tile" />
+                        ))}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+          {/* Full covers hide the tile surface, so hover darkens the cover instead. */}
+          {full ? (
+            <span aria-hidden className="pointer-events-none absolute inset-0 transition-[background-color] duration-150 group-hover:bg-black/5" />
+          ) : null}
+        </div>
+      </ContextMenu>
       {edge === 'bottom' ? <DropLine className="-bottom-1.25" /> : null}
     </div>
   )

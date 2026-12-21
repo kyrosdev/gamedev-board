@@ -11,6 +11,7 @@ import { useMembers } from '../api/workspaces'
 import { Button, IconButton } from '../components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { useAuth } from '../hooks/auth-context'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useLiveTopic } from '../hooks/useLiveTopic'
 import { useHotkeys } from '../hooks/useHotkeys'
 import { useNow } from '../hooks/useNow'
@@ -51,6 +52,8 @@ export function BoardPage() {
   const labels = useLabels(boardId)
   const members = useMembers(board.data?.workspace_id)
   const wsId = board.data?.workspace_id
+  // Viewers read and comment only: no add list, no quick add, no drag and drop.
+  const canEdit = useCanEdit(wsId)
   // Everything on the board (lists, cards, open card, labels, activity) lives
   // under one query key, so one event refreshes all of it.
   const present = useLiveTopic(`board:${boardId}`, [qk.board(boardId)], true)
@@ -136,6 +139,7 @@ export function BoardPage() {
   useHotkeys(
     {
       n: () => {
+        if (!canEdit) return
         const first = lists.data?.[0]?.id
         const target = hoveredList.current && lists.data?.some((l) => l.id === hoveredList.current) ? hoveredList.current : first
         if (target) setComposerList(target)
@@ -220,6 +224,7 @@ export function BoardPage() {
         focusOpen={focusOpen}
         onFocusOpenChange={setFocusOpen}
         count={count}
+        canEdit={canEdit}
       />
       {b.archived_at ? (
         <div className="border-t border-white/10 bg-chrome px-4 py-2 text-sm text-white backdrop-blur-md">{t.board.archivedBanner}</div>
@@ -259,13 +264,17 @@ export function BoardPage() {
                   />
                 )
               })}
-              <AddList boardId={boardId} hasLists={lists.data.length > 0} />
+              {canEdit ? (
+                <AddList boardId={boardId} hasLists={lists.data.length > 0} />
+              ) : !lists.data.length ? (
+                <p className="rounded-lg bg-chrome px-3 py-2 text-sm text-white/80 backdrop-blur-md">{t.ctxCards.noLists}</p>
+              ) : null}
             </>
           )}
         </div>
       </div>
 
-      {panel === 'archive' ? <ArchivedPanel boardId={boardId} onClose={() => setPanel(null)} /> : null}
+      {panel === 'archive' ? <ArchivedPanel boardId={boardId} canEdit={canEdit} onClose={() => setPanel(null)} /> : null}
       {panel === 'activity' ? <ActivityPanel boardId={boardId} people={people} onClose={() => setPanel(null)} /> : null}
 
       {cardId ? (

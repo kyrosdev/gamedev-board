@@ -7,6 +7,10 @@ import { releaseCardNs } from './releaseCard'
 import { releasePagesNs } from './releasePages'
 import { releaseFocusNs } from './releaseFocus'
 import { myTasksNs } from './myTasks'
+import { ctxBoardsNs } from './ctxBoards'
+import { ctxCardsNs } from './ctxCards'
+import { ctxNavNs } from './ctxNav'
+import { completeNs } from './complete'
 
 export const pt = {
   ...core,
@@ -18,4 +22,8 @@ export const pt = {
   ...releasePagesNs,
   ...releaseFocusNs,
   ...myTasksNs,
+  ...ctxBoardsNs,
+  ...ctxCardsNs,
+  ...ctxNavNs,
+  ...completeNs,
 }

@@ -112,7 +112,7 @@ export const core = {
   dates: {
     now: 'agora',
   },
-  roles: { owner: 'Dono', admin: 'Admin', member: 'Membro' },
+  roles: { owner: 'Dono', admin: 'Admin', member: 'Membro', viewer: 'Visualizador' },
   backgrounds: {
     slate: 'Grafite',
     moss: 'Musgo',

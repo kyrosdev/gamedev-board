@@ -177,6 +177,7 @@ export function ReleasePage() {
               <div key={mode} className="anim-page">
                 <ReleaseGroups
                   mode={mode}
+                  wsId={wsId}
                   cards={list}
                   labels={labels}
                   people={people}

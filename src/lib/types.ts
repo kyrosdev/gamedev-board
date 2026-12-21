@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 
-export type Role = 'owner' | 'admin' | 'member'
+export type Role = 'owner' | 'admin' | 'member' | 'viewer'
 
 export interface Profile {
   id: string
