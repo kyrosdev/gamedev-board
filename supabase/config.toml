@@ -1,0 +1,23 @@
+# Supabase CLI config (only what this project needs).
+project_id = "gamedev-board"
+
+# Both functions authorize requests in code: admin-users checks the caller's
+# session and site admin flag, discord-login is called before sign-in.
+# The platform's verify_jwt check does not understand the new publishable
+# keys, so it stays off.
+[functions.admin-users]
+verify_jwt = false
+
+[functions.discord-login]
+verify_jwt = false
+
+# Invite-only: nobody can sign up on their own. Accounts come from the
+# admin-users function (auth.admin.createUser works with sign-ups off).
+# This file configures the local stack and `supabase config push`; on the
+# hosted project also turn sign-ups off in the dashboard (see README).
+[auth]
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false

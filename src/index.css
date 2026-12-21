@@ -1,0 +1,337 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light theme tokens (dark overrides below). Cool graphite neutrals, one cobalt accent. */
+:root {
+  --bg: oklch(0.975 0.003 265);
+  --surface: oklch(1 0 0);
+  --well: oklch(0.955 0.004 265);
+  --tile: oklch(1 0 0);
+  --tile-hover: oklch(0.975 0.004 265);
+  --hover: oklch(0.22 0.01 265 / 0.06);
+  --press: oklch(0.22 0.01 265 / 0.1);
+  --line: oklch(0.9 0.006 265);
+  --line-strong: oklch(0.83 0.008 265);
+  --fg: oklch(0.23 0.012 265);
+  --muted: oklch(0.45 0.012 265);
+  --faint: oklch(0.56 0.01 265);
+  --accent: oklch(0.55 0.16 258);
+  --accent-hover: oklch(0.5 0.16 258);
+  --accent-text: oklch(0.5 0.16 258);
+  --accent-soft: oklch(0.55 0.16 258 / 0.12);
+  --danger: oklch(0.56 0.19 25);
+  --danger-soft: oklch(0.56 0.19 25 / 0.12);
+  --shadow-color: 230 15% 20%;
+  --scrim: oklch(0.2 0.01 265 / 0.45);
+  /* Board surfaces over a background image: frosted, theme aware. */
+  --column: oklch(0.955 0.004 265 / 0.9);
+  --chrome: oklch(0.2 0.01 265 / 0.38);
+  --success: oklch(0.6 0.13 155);
+  --success-soft: oklch(0.6 0.13 155 / 0.14);
+  --warning: oklch(0.66 0.14 70);
+  --warning-soft: oklch(0.8 0.13 85 / 0.2);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.175 0.008 265);
+  --surface: oklch(0.215 0.009 265);
+  --well: oklch(0.2 0.008 265);
+  --tile: oklch(0.265 0.01 265);
+  --tile-hover: oklch(0.295 0.011 265);
+  --hover: oklch(0.95 0.01 265 / 0.07);
+  --press: oklch(0.95 0.01 265 / 0.11);
+  --line: oklch(0.3 0.01 265);
+  --line-strong: oklch(0.37 0.012 265);
+  --fg: oklch(0.94 0.006 265);
+  --muted: oklch(0.74 0.012 265);
+  --faint: oklch(0.6 0.012 265);
+  --accent: oklch(0.56 0.16 258);
+  --accent-hover: oklch(0.61 0.16 258);
+  --accent-text: oklch(0.76 0.12 258);
+  --accent-soft: oklch(0.6 0.15 258 / 0.18);
+  --danger: oklch(0.62 0.19 25);
+  --danger-soft: oklch(0.62 0.19 25 / 0.16);
+  --shadow-color: 230 30% 3%;
+  --scrim: oklch(0.1 0.01 265 / 0.6);
+  --column: oklch(0.16 0.008 265 / 0.88);
+  --chrome: oklch(0.12 0.01 265 / 0.5);
+  --success: oklch(0.7 0.13 155);
+  --success-soft: oklch(0.7 0.13 155 / 0.16);
+  --warning: oklch(0.82 0.13 85);
+  --warning-soft: oklch(0.8 0.13 85 / 0.16);
+  color-scheme: dark;
+}
+
+/* Board chrome over a light background (BoardPage sets data-surface): denser,
+   so white text on it stays readable in both themes. */
+[data-surface='light'] {
+  --chrome: oklch(0.18 0.01 265 / 0.62);
+}
+
+/* Motion tokens. One ease-out curve for most things, a mild Back overshoot
+   for pops, three durations. Exits run faster than entrances. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-back: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-well: var(--well);
+  --color-tile: var(--tile);
+  --color-tile-hover: var(--tile-hover);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-scrim: var(--scrim);
+  --color-column: var(--column);
+  --color-chrome: var(--chrome);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Consolas, monospace;
+  --ease-out: var(--ease-out);
+  --ease-back: var(--ease-back);
+  --shadow-tile: 0 1px 0 0 hsl(var(--shadow-color) / 0.18), 0 1px 2px 0 hsl(var(--shadow-color) / 0.12);
+  --shadow-pop: 0 8px 24px -6px hsl(var(--shadow-color) / 0.35), 0 2px 6px -2px hsl(var(--shadow-color) / 0.2);
+  --shadow-lift: 0 14px 28px -8px hsl(var(--shadow-color) / 0.45), 0 4px 10px -4px hsl(var(--shadow-color) / 0.3);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-fg antialiased;
+    font-size: 14px;
+    line-height: 1.45;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+/* Motion: short, ease-out, state-driven. Entrances use --dur-base, exits
+   --dur-fast with an ease-in, so closing never feels slower than opening.
+   Radix keeps closing content mounted while a data-state=closed animation
+   runs, which is what makes the exits possible. */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.97); }
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes modal-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes sheet-out {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+
+.anim-fade[data-state='open'] {
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+.anim-fade[data-state='closed'] {
+  animation: fade-out var(--dur-fast) var(--ease-in);
+}
+/* Popovers and menus grow out of their trigger. */
+.anim-pop {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, top center))
+  );
+}
+.anim-pop[data-state='open'],
+.anim-pop[data-state='delayed-open'] {
+  animation: pop-in var(--dur-base) var(--ease-out);
+}
+.anim-pop[data-state='closed'] {
+  animation: pop-out var(--dur-fast) var(--ease-in);
+}
+.anim-modal[data-state='open'] {
+  animation: modal-in 220ms var(--ease-out);
+}
+.anim-modal[data-state='closed'] {
+  animation: modal-out var(--dur-fast) var(--ease-in);
+}
+.anim-panel {
+  animation: panel-in var(--dur-slow) var(--ease-out);
+}
+.anim-sheet[data-state='open'] {
+  animation: sheet-in var(--dur-slow) var(--ease-out);
+}
+.anim-sheet[data-state='closed'] {
+  animation: sheet-out var(--dur-base) var(--ease-in);
+}
+
+/* Route changes: a light fade and rise of the page body. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-page {
+  animation: page-in var(--dur-slow) var(--ease-out);
+}
+
+/* Checklist: the box pops when checked; the bar turns green with a short pop at 100%. */
+@keyframes check-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.anim-check {
+  animation: check-pop var(--dur-slow) var(--ease-back);
+}
+@keyframes done-pop {
+  0% { transform: scaleY(1); }
+  40% { transform: scaleY(1.8); }
+  100% { transform: scaleY(1); }
+}
+.anim-done {
+  animation: done-pop 320ms var(--ease-back);
+}
+
+/* Theme switch: no staggered color transitions across the page. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+/* Set on <html> only when the user picked "follow the system" and the system asks for reduced motion. */
+.motion-reduce *,
+.motion-reduce *::before,
+.motion-reduce *::after {
+  animation-duration: 1ms !important;
+  transition-duration: 1ms !important;
+}
+
+/* Tiptap content */
+.prose-editor .ProseMirror {
+  outline: none;
+  min-height: 5rem;
+}
+.prose-editor .ProseMirror > * + * {
+  margin-top: 0.5em;
+}
+.prose-editor .ProseMirror h1 { font-size: 1.25rem; font-weight: 650; }
+.prose-editor .ProseMirror h2 { font-size: 1.1rem; font-weight: 650; }
+.prose-editor .ProseMirror h3 { font-size: 1rem; font-weight: 650; }
+.prose-editor .ProseMirror ul { list-style: disc; padding-left: 1.25rem; }
+.prose-editor .ProseMirror ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-editor .ProseMirror blockquote {
+  border-left: 2px solid var(--line-strong);
+  padding-left: 0.75rem;
+  color: var(--muted);
+}
+.prose-editor .ProseMirror code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--hover);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.prose-editor .ProseMirror pre {
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+}
+.prose-editor .ProseMirror pre code { background: none; padding: 0; }
+.prose-editor .ProseMirror a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.prose-editor .ProseMirror hr { border: 0; border-top: 1px solid var(--line); }
+.prose-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--faint);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(-16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.anim-drawer {
+  animation: drawer-in var(--dur-slow) var(--ease-out);
+}
+
+@keyframes img-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-fade-img {
+  animation: img-in var(--dur-slow) var(--ease-out);
+}
+
+@keyframes star-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.anim-pop-star {
+  animation: star-pop var(--dur-slow) var(--ease-back);
+}

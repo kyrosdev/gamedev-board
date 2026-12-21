@@ -1,0 +1,493 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { Check, CheckSquare, ChevronDown, ChevronRight, CircleCheck, Clock, ListTodo, X } from 'lucide-react'
+import { MY_TASKS_DONE_DAYS, useMyTasks, useMyTasksLive, useSetMyTaskDueDone } from '../api/releases'
+import { useMyWorkspaces } from '../api/workspaces'
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
+import { ReleaseChip } from '../board/CardTile'
+import { Button } from '../components/ui/Button'
+import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
+import { WorkspaceIcon } from '../components/workspaces/WorkspaceIcon'
+import { useNow } from '../hooks/useNow'
+import { useT } from '../i18n'
+import { addDays, formatRelative, formatShortDate, formatTime, isSameDay, startOfDay, type DueState } from '../lib/dates'
+import { doneDueState, isCardDone } from '../lib/done'
+import { decodeFocusToken, encodeFocusToken, matchesReleaseFocus, resolveReleaseFocus, type ReleaseFocus } from '../lib/focus'
+import { reducedMotion, useFlip } from '../lib/motion'
+import { colorName, labelCss, labelInkFor } from '../lib/palette'
+import type { Label, MyTask } from '../lib/types'
+
+// My tasks (#/me): every open card I am a member of, in all my workspaces,
+// grouped by due date. Grouping happens here (docs/essentials-spec.md, section 6).
+
+type GroupId = 'overdue' | 'today' | 'week' | 'later' | 'none' | 'done'
+const GROUP_ORDER: GroupId[] = ['overdue', 'today', 'week', 'later', 'none', 'done']
+const DAY = 86400_000
+
+/** Local-time buckets. Done cards first (so they never land in Overdue), stale done cards hidden. */
+function groupTasks(cards: MyTask[], now: number): Record<GroupId, MyTask[]> {
+  const groups: Record<GroupId, MyTask[]> = { overdue: [], today: [], week: [], later: [], none: [], done: [] }
+  const today = startOfDay(new Date(now))
+  const endToday = addDays(today, 1).getTime()
+  // From tomorrow to the end of the 7th day from today.
+  const endWeek = addDays(today, 8).getTime()
+  for (const card of cards) {
+    if (isCardDone(card, card.list)) {
+      // A done card older than the window only shows up from a stale cache.
+      if (!card.done_at || now - new Date(card.done_at).getTime() <= MY_TASKS_DONE_DAYS * DAY) groups.done.push(card)
+      continue
+    }
+    if (!card.due_at) {
+      groups.none.push(card)
+      continue
+    }
+    const due = new Date(card.due_at).getTime()
+    groups[due < now ? 'overdue' : due < endToday ? 'today' : due < endWeek ? 'week' : 'later'].push(card)
+  }
+  groups.done.sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))
+  return groups
+}
+
+interface ReleaseOption {
+  id: string
+  name: string
+  version: string | null
+  color: string
+  workspace: string
+}
+
+export function MyTasksPage() {
+  const t = useT()
+  const tasks = useMyTasks()
+  useMyTasksLive()
+  const workspaces = useMyWorkspaces()
+  const now = useNow()
+  const [params, setParams] = useSearchParams()
+
+  const all = tasks.data?.cards ?? []
+  const labels = new Map((tasks.data?.labels ?? []).map((l) => [l.id, l]))
+
+  // Filters live in the URL (?ws=<id>&r=<update token>), so a reload keeps them.
+  const wsParam = params.get('ws')
+  const wsFilter = wsParam && (workspaces.data ?? []).some((w) => w.id === wsParam) ? wsParam : null
+  const inWs = wsFilter ? all.filter((c) => c.board.workspace_id === wsFilter) : all
+
+  const releaseOptions = collectReleases(inWs)
+  const releaseFilter: ReleaseFocus = tasks.data
+    ? resolveReleaseFocus(decodeFocusToken(params.get('r')) ?? 'all', releaseOptions)
+    : 'all'
+  const visible = inWs.filter((c) => matchesReleaseFocus(c.release_id, releaseFilter))
+  const filtered = !!wsFilter || releaseFilter !== 'all'
+
+  const setFilter = (ws: string | null, r: ReleaseFocus) => {
+    const next = new URLSearchParams(params)
+    if (ws) next.set('ws', ws)
+    else next.delete('ws')
+    const token = encodeFocusToken(r)
+    if (token) next.set('r', token)
+    else next.delete('r')
+    setParams(next, { replace: true })
+  }
+
+  const groups = groupTasks(visible, now)
+  const openTotal = all.filter((c) => !isCardDone(c, c.list)).length
+  const openVisible = visible.filter((c) => !isCardDone(c, c.list)).length
+  // Workspace names only help when the cards come from more than one.
+  const showWorkspace = new Set(all.map((c) => c.board.workspace_id)).size > 1
+  const multiWs = (workspaces.data?.length ?? 0) > 1
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-medium">{t.myTasks.title}</h1>
+          {tasks.data && all.length ? <p className="mt-0.5 text-sm text-muted">{t.myTasks.openCount(filtered ? openVisible : openTotal)}</p> : null}
+        </div>
+        {tasks.data && all.length ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {multiWs ? (
+              <Menu
+                align="end"
+                trigger={
+                  <FilterButton active={!!wsFilter}>
+                    {wsFilter ? (workspaces.data?.find((w) => w.id === wsFilter)?.name ?? t.myTasks.workspace) : t.myTasks.allWorkspaces}
+                  </FilterButton>
+                }
+              >
+                <MenuItem icon={<Tick on={!wsFilter} />} onSelect={() => setFilter(null, releaseFilter === 'none' ? 'none' : 'all')}>
+                  {t.myTasks.allWorkspaces}
+                </MenuItem>
+                <MenuSeparator />
+                {(workspaces.data ?? []).map((w) => (
+                  <MenuItem
+                    key={w.id}
+                    icon={<Tick on={wsFilter === w.id} />}
+                    onSelect={() => setFilter(w.id, releaseFilter === 'none' ? 'none' : 'all')}
+                  >
+                    <WorkspaceIcon ws={w} size={18} />
+                    <span className="max-w-56 truncate">{w.name}</span>
+                  </MenuItem>
+                ))}
+              </Menu>
+            ) : null}
+            {releaseOptions.length ? (
+              <Menu
+                align="end"
+                trigger={
+                  <FilterButton active={releaseFilter !== 'all'}>
+                    {releaseFilter === 'all' ? (
+                      t.releaseFocus.trigger(t.releases.all)
+                    ) : releaseFilter === 'none' ? (
+                      t.releases.backlog
+                    ) : (
+                      <ReleaseOptionLabel r={releaseOptions.find((r) => r.id === releaseFilter)!} />
+                    )}
+                  </FilterButton>
+                }
+              >
+                <MenuItem icon={<Tick on={releaseFilter === 'all'} />} onSelect={() => setFilter(wsFilter, 'all')}>
+                  {t.releases.all}
+                </MenuItem>
+                <MenuSeparator />
+                {releaseOptions.map((r, i) => (
+                  <div key={r.id}>
+                    {showWorkspace && r.workspace !== releaseOptions[i - 1]?.workspace ? <MenuLabel>{r.workspace}</MenuLabel> : null}
+                    <MenuItem icon={<Tick on={releaseFilter === r.id} />} onSelect={() => setFilter(wsFilter, r.id)}>
+                      <ReleaseOptionLabel r={r} />
+                    </MenuItem>
+                  </div>
+                ))}
+                <MenuSeparator />
+                <MenuItem icon={<Tick on={releaseFilter === 'none'} />} onSelect={() => setFilter(wsFilter, 'none')}>
+                  {t.releases.backlog}
+                </MenuItem>
+              </Menu>
+            ) : null}
+            {filtered ? (
+              <Button variant="ghost" size="sm" onClick={() => setFilter(null, 'all')}>
+                <X size={16} /> {t.myTasks.clearFilters}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {tasks.isPending ? (
+        <div className="space-y-6" aria-busy>
+          {[3, 2].map((n, g) => (
+            <div key={g} className="space-y-1.5">
+              <Skeleton className="mb-3 h-4 w-28" />
+              {Array.from({ length: n }, (_, i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : tasks.isError ? (
+        <ErrorState error={tasks.error} onRetry={() => tasks.refetch()} />
+      ) : all.length === 0 ? (
+        <EmptyState icon={<ListTodo size={32} />} title={t.myTasks.emptyTitle}>
+          {t.myTasks.emptyBody}
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={<ListTodo size={32} />}
+          title={t.myTasks.filteredTitle}
+          action={<Button onClick={() => setFilter(null, 'all')}>{t.myTasks.clearFilters}</Button>}
+        >
+          {t.myTasks.filteredBody}
+        </EmptyState>
+      ) : (
+        <div className="space-y-8">
+          {openVisible === 0 ? (
+            <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-3">
+              <CircleCheck size={20} className="shrink-0 text-success" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t.myTasks.allClearTitle}</p>
+                <p className="text-sm text-muted">{t.myTasks.allClearBody}</p>
+              </div>
+            </div>
+          ) : null}
+          {GROUP_ORDER.map((id) =>
+            groups[id].length ? (
+              <TaskGroup key={id} id={id} cards={groups[id]} labels={labels} now={now} showWorkspace={showWorkspace} />
+            ) : null,
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Updates of the cards in scope, one entry each, grouped by workspace. */
+function collectReleases(cards: MyTask[]): ReleaseOption[] {
+  const byId = new Map<string, ReleaseOption>()
+  for (const c of cards) {
+    if (c.release && !byId.has(c.release.id)) {
+      byId.set(c.release.id, { ...c.release, workspace: c.board.workspace?.name ?? '' })
+    }
+  }
+  return [...byId.values()].sort(
+    (a, b) =>
+      a.workspace.localeCompare(b.workspace) ||
+      (a.version ?? a.name).localeCompare(b.version ?? b.name, undefined, { numeric: true }),
+  )
+}
+
+function FilterButton({ active, children, ...rest }: { active: boolean; children: ReactNode }) {
+  // Radix passes its trigger props (ref, handlers, data-state) through ...rest.
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`inline-flex h-8 max-w-64 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-[background-color,color,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] ${
+        active ? 'bg-accent-soft text-accent-text' : 'bg-hover text-fg hover:bg-press'
+      }`}
+    >
+      <span className="flex min-w-0 items-center gap-1.5 truncate">{children}</span>
+      <ChevronDown size={16} className="shrink-0 opacity-70" />
+    </button>
+  )
+}
+
+function Tick({ on }: { on: boolean }) {
+  return on ? <Check size={16} /> : <span className="block w-4" />
+}
+
+function ReleaseOptionLabel({ r }: { r: Pick<ReleaseOption, 'name' | 'version' | 'color'> }) {
+  return (
+    <>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labelCss(r.color) }} />
+      <span className="truncate">
+        {r.version ? <span className="font-mono">{r.version}</span> : null} {r.name}
+      </span>
+    </>
+  )
+}
+
+const groupTone: Record<GroupId, string> = {
+  overdue: 'text-danger',
+  today: 'text-fg',
+  week: 'text-fg',
+  later: 'text-fg',
+  none: 'text-fg',
+  done: 'text-muted',
+}
+
+function TaskGroup({
+  id,
+  cards,
+  labels,
+  now,
+  showWorkspace,
+}: {
+  id: GroupId
+  cards: MyTask[]
+  labels: Map<string, Label>
+  now: number
+  showWorkspace: boolean
+}) {
+  const t = useT().myTasks
+  const ref = useRef<HTMLUListElement>(null)
+  // Rows slide between groups (marked done, date changed) with the shared FLIP.
+  useFlip(ref, 'data-task-id', cards.map((c) => c.id).join(','))
+  return (
+    <section aria-labelledby={`tasks-${id}`}>
+      <h2 id={`tasks-${id}`} className="mb-2 flex items-center gap-2 px-1 text-sm font-medium">
+        <span className={groupTone[id]}>{t.groups[id]}</span>
+        <span className="font-mono text-xs text-faint tabular-nums">{cards.length}</span>
+      </h2>
+      <ul ref={ref} className="space-y-1.5">
+        {cards.map((card) => (
+          <TaskRow key={card.id} card={card} labels={labels} now={now} showWorkspace={showWorkspace} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// Same quiet due chips as CardTile.
+const dueTone: Record<DueState, { chip: string; icon: string }> = {
+  overdue: { chip: 'bg-danger-soft px-1.5 text-fg', icon: 'text-danger' },
+  soon: { chip: 'bg-warning-soft px-1.5 text-fg', icon: 'text-warning' },
+  done: { chip: 'bg-success-soft px-1.5 text-fg', icon: 'text-success' },
+  later: { chip: '', icon: '' },
+}
+
+function TaskRow({
+  card,
+  labels,
+  now,
+  showWorkspace,
+}: {
+  card: MyTask
+  labels: Map<string, Label>
+  now: number
+  showWorkspace: boolean
+}) {
+  const t = useT()
+  const done = isCardDone(card, card.list)
+  const due = doneDueState(card, card.list.is_done, now)
+  const cardLabels = card.label_ids.map((id) => labels.get(id)).filter((l): l is Label => !!l)
+  const checklistComplete = card.checklist_total > 0 && card.checklist_done === card.checklist_total
+  const release = card.release
+  const when = done ? (
+    card.done_at ? (
+      <span className="text-faint">{t.myTasks.doneAgo(formatRelative(card.done_at))}</span>
+    ) : null
+  ) : due && card.due_at ? (
+    <span
+      className={`inline-flex h-6 items-center gap-1 rounded-md font-mono tabular-nums ${dueTone[due].chip}`}
+      title={due === 'overdue' ? t.cardTile.overdue : due === 'soon' ? t.cardTile.soon : t.cardTile.due}
+    >
+      <Clock size={14} className={dueTone[due].icon} />
+      {/* Due today (or overdue since this morning): the hour is what matters. */}
+      {isSameDay(new Date(card.due_at), new Date(now)) ? formatTime(card.due_at) : formatShortDate(card.due_at)}
+    </span>
+  ) : null
+
+  return (
+    <li
+      data-task-id={card.id}
+      className="group relative flex items-start gap-3 rounded-lg bg-tile px-3 py-2.5 shadow-tile transition-[background-color] duration-(--dur-fast) hover:bg-tile-hover"
+    >
+      <DoneToggle card={card} />
+      <div className="min-w-0 flex-1">
+        {/* The link covers the whole row; the toggle sits above it. */}
+        <Link
+          to={`/b/${card.board_id}/c/${card.id}`}
+          className={`block text-sm leading-snug break-words outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-accent ${done ? 'text-muted' : ''}`}
+        >
+          {card.title}
+        </Link>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted">
+          <span className="flex min-w-0 basis-full items-center gap-1 sm:basis-auto">
+            {showWorkspace && card.board.workspace ? (
+              <>
+                <span className="truncate">{card.board.workspace.name}</span>
+                <ChevronRight size={12} className="shrink-0 text-faint" />
+              </>
+            ) : null}
+            <span className="truncate">{card.board.name}</span>
+            <ChevronRight size={12} className="shrink-0 text-faint" />
+            <span className="truncate">{card.list.name}</span>
+          </span>
+          {when ? <span className="sm:hidden">{when}</span> : null}
+          {release ? (
+            // Same chip as on the board and in the card modal; the tooltip adds the status.
+            <ReleaseChip
+              release={release}
+              title={`${t.releaseCard.chipTitle(release.version ? `${release.name} ${release.version}` : release.name)} (${t.releases.status[release.status]})`}
+            />
+          ) : null}
+          {cardLabels.length ? (
+            <span className="flex flex-wrap items-center gap-1">
+              {cardLabels.map((l) =>
+                l.name ? (
+                  <span
+                    key={l.id}
+                    className="inline-flex h-5 items-center rounded-sm px-1.5 font-medium"
+                    style={{ background: labelCss(l.color), color: labelInkFor(l.color) }}
+                  >
+                    {l.name}
+                  </span>
+                ) : (
+                  <span
+                    key={l.id}
+                    className="h-2 w-6 rounded-sm"
+                    style={{ background: labelCss(l.color) }}
+                    title={colorName(l.color, t.labelColors)}
+                  />
+                ),
+              )}
+            </span>
+          ) : null}
+          {card.checklist_total ? (
+            <span
+              className={`inline-flex h-5 items-center gap-1 rounded-md font-mono tabular-nums ${checklistComplete ? 'bg-success-soft px-1.5 text-fg' : ''}`}
+              title={t.cardTile.checklist}
+            >
+              <CheckSquare size={14} className={checklistComplete ? 'text-success' : ''} />
+              {card.checklist_done}/{card.checklist_total}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {/* Phones show it in the meta line instead, so the title keeps the width. */}
+      <div className="hidden shrink-0 items-center pt-px text-xs text-muted sm:flex">{when}</div>
+    </li>
+  )
+}
+
+/**
+ * Marks the due date done right in the row. The box pops first, then the
+ * change lands and the row slides to its new group (FLIP), so the eye can
+ * follow it. Cards done by their list show a fixed check instead.
+ */
+function DoneToggle({ card }: { card: MyTask }) {
+  const t = useT().myTasks
+  const setDone = useSetMyTaskDueDone()
+  const [pending, setPending] = useState<boolean | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // A change still waiting for its pop when the row unmounts (filter switch,
+  // live refetch) is sent right away instead of being lost.
+  const queued = useRef<(() => void) | null>(null)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      queued.current?.()
+    },
+    [],
+  )
+
+  if (card.list.is_done) {
+    return (
+      <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center text-success" title={t.doneInList(card.list.name)}>
+        <CircleCheck size={18} />
+        <span className="sr-only">{t.doneInList(card.list.name)}</span>
+      </span>
+    )
+  }
+  // No due date: nothing to mark, keep the column aligned.
+  if (!card.due_at) return <span className="h-5 w-5 shrink-0" aria-hidden />
+
+  const checked = pending ?? card.due_done
+  const toggle = () => {
+    if (pending !== null) return
+    const next = !checked
+    setPending(next)
+    const run = () => {
+      queued.current = null
+      setDone.mutate({ card, done: next }, { onSettled: () => setPending(null) })
+    }
+    // Let the pop play before the row moves away; no wait without motion.
+    if (next && !reducedMotion()) {
+      queued.current = run
+      timer.current = setTimeout(run, 260)
+    } else run()
+  }
+
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={t.dueDoneLabel(card.title)}
+      title={checked ? t.markUndone : t.markDone}
+      onClick={toggle}
+      className="relative z-10 -m-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <span
+        key={checked ? 'on' : 'off'}
+        aria-hidden
+        className={`flex h-4.5 w-4.5 items-center justify-center rounded-full border transition-[background-color,border-color] duration-(--dur-fast) ${
+          checked
+            ? `${pending ? 'anim-check ' : ''}border-success bg-success text-white`
+            : 'border-line-strong bg-surface hover:border-success'
+        }`}
+      >
+        {checked ? <Check size={12} strokeWidth={3} /> : null}
+      </span>
+    </button>
+  )
+}
