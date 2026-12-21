@@ -90,10 +90,37 @@ export interface CardRow {
   cover_size: 'normal' | 'full'
   /** Game update (release) of the card, same workspace, or null (backlog). */
   release_id: string | null
+  /** Area ("ramo") of the card, or null. Site-wide, see Area. */
+  area_id: string | null
   archived_at: string | null
   created_by: string | null
   created_at: string
   updated_at: string
+}
+
+/** Site-wide work area ("Ramo"): Programação, Interface... */
+export interface Area {
+  id: string
+  name: string
+  /** Palette key or #rrggbb. */
+  color: string
+  position: string
+  created_at: string
+}
+
+/** Site-wide team function ("Função"): Scripter, UI Designer... Shown in its area's color. */
+export interface TeamFunction {
+  id: string
+  area_id: string
+  name: string
+  position: string
+  created_at: string
+}
+
+/** One person has one function (a person can have several). */
+export interface ProfileFunction {
+  user_id: string
+  function_id: string
 }
 
 /** A card as shown on the board, with counts for its badges. */

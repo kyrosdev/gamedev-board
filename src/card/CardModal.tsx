@@ -12,6 +12,7 @@ import {
   Milestone,
   Paperclip,
   RotateCcw,
+  Shapes,
   Tag,
   Trash2,
   Users,
@@ -20,7 +21,10 @@ import {
 import { useDeleteCard, useUpdateCard } from '../api/board'
 import { useCardDetail, useChecklistMutations, useSignedUrl } from '../api/card'
 import { useReleases } from '../api/releases'
+import { useAreas } from '../api/teams'
 import { ReleaseChip } from '../board/CardTile'
+import { AreaChip } from '../components/teams/AreaChip'
+import { AreaPicker } from '../components/teams/card/AreaPicker'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { Confirm } from '../components/ui/Confirm'
@@ -180,6 +184,8 @@ function CardBody({
   const due = doneDueState(card, !!list?.is_done)
   const releases = useReleases(workspaceId)
   const release = card.release_id ? releases.data?.find((r) => r.id === card.release_id) : undefined
+  const areas = useAreas()
+  const area = card.area_id ? areas.data?.find((a) => a.id === card.area_id) : undefined
   const coverAttachment = card.attachments.find((a) => a.id === card.cover_attachment_id)
 
   const saveTitle = () => {
@@ -240,7 +246,7 @@ function CardBody({
 
         <div className={`mt-6 grid gap-8 ${canEdit ? 'md:grid-cols-[1fr_180px]' : ''}`}>
           <div className="min-w-0 space-y-7">
-            {cardMembers.length || cardLabels.length || release || card.due_at || card.start_at ? (
+            {cardMembers.length || cardLabels.length || release || area || card.due_at || card.start_at ? (
               <div className="flex flex-wrap gap-x-6 gap-y-4 pl-8">
                 {cardMembers.length ? (
                   <Meta title={t.card.members}>
@@ -282,6 +288,25 @@ function CardBody({
                       <span className="block max-w-56">
                         <ReleaseChip release={release} full />
                       </span>
+                    )}
+                  </Meta>
+                ) : null}
+                {area ? (
+                  <Meta title={t.teamsCard.label}>
+                    {canEdit ? (
+                      <AreaPicker
+                        card={card}
+                        trigger={
+                          <button
+                            type="button"
+                            className="block max-w-56 rounded-full transition-[filter] duration-(--dur-fast) hover:brightness-95 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                          >
+                            <AreaChip area={area} size="md" title={t.teamsCard.change} />
+                          </button>
+                        }
+                      />
+                    ) : (
+                      <AreaChip area={area} size="md" />
                     )}
                   </Meta>
                 ) : null}
@@ -341,6 +366,9 @@ function CardBody({
               <LabelPicker card={card} labels={labels} trigger={<SideButton icon={<Tag size={15} />}>{t.card.labels}</SideButton>} />
               {workspaceId ? (
                 <ReleasePicker card={card} workspaceId={workspaceId} trigger={<SideButton icon={<Milestone size={15} />}>{t.releases.update}</SideButton>} />
+              ) : null}
+              {areas.data?.length ? (
+                <AreaPicker card={card} trigger={<SideButton icon={<Shapes size={15} />}>{t.teamsCard.label}</SideButton>} />
               ) : null}
               <Pop
                 title={t.card.newChecklist}

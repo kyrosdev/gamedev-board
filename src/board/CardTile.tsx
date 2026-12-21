@@ -8,6 +8,8 @@ import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clo
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import { AlignLeft, CheckSquare, CircleCheck, Clock, MessageSquare, Paperclip } from 'lucide-react'
 import { useSignedUrl } from '../api/card'
+import { useAreas } from '../api/teams'
+import { AreaChip } from '../components/teams/AreaChip'
 import { Avatar } from '../components/ui/Avatar'
 import { ContextMenu } from '../components/ui/Menu'
 import { useT } from '../i18n'
@@ -62,6 +64,9 @@ export function CardTile({
   const navigate = useNavigate()
   const [dragging, setDragging] = useState(false)
   const [edge, setEdge] = useState<Edge | null>(null)
+  // One shared site-wide query; an unknown id (area just deleted) shows nothing.
+  const areas = useAreas()
+  const area = card.area_id ? areas.data?.find((a) => a.id === card.area_id) : undefined
 
   useEffect(() => {
     const el = ref.current
@@ -122,7 +127,7 @@ export function CardTile({
   // Full covers: the cover is the whole tile, labels and badges hide (like Trello).
   const full = card.cover_size === 'full' && !!(coverImage || coverColor)
   const hasBadges =
-    !!release || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
+    !!release || !!area || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
 
   return (
     <div className="relative" data-card-id={card.id}>
@@ -180,6 +185,7 @@ export function CardTile({
                 {hasBadges ? (
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                     {release ? <ReleaseChip release={release} /> : null}
+                    {area ? <AreaChip area={area} /> : null}
                     {doneMark ? (
                       <span className="inline-flex h-6 items-center" title={t.cardTile.done}>
                         <CircleCheck size={16} className="text-success" />

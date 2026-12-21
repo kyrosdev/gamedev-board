@@ -32,4 +32,10 @@ export const qk = {
   allReleasePages: ['r'] as const,
   me: ['me'] as const,
   myTasks: ['me', 'cards'] as const,
+  // Areas, team functions and who has which function (site-wide, small).
+  // Invalidate ['teams'] to refresh all three.
+  teams: ['teams'] as const,
+  areas: ['teams', 'areas'] as const,
+  teamFunctions: ['teams', 'functions'] as const,
+  profileFunctions: ['teams', 'profile-functions'] as const,
 }

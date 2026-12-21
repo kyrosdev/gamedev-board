@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Check, CheckSquare, ChevronDown, ChevronRight, Circle, CircleCheck, Clock, Kanban, ListTodo, Maximize2, X } from 'lucide-react'
 import { MY_TASKS_DONE_DAYS, useMyTasks, useMyTasksLive, useSetMyTaskDueDone } from '../api/releases'
+import { useAreas } from '../api/teams'
 import { useMyWorkspaces } from '../api/workspaces'
 import { requestCompleteCard } from '../card/completeCard'
+import { AreaChip } from '../components/teams/AreaChip'
 import { ContextMenu, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
 import { ReleaseChip } from '../board/CardTile'
 import { Button } from '../components/ui/Button'
@@ -17,7 +19,7 @@ import { doneDueState, isCardDone } from '../lib/done'
 import { decodeFocusToken, encodeFocusToken, matchesReleaseFocus, resolveReleaseFocus, type ReleaseFocus } from '../lib/focus'
 import { reducedMotion, useFlip } from '../lib/motion'
 import { colorName, labelCss, labelInkFor } from '../lib/palette'
-import type { Label, MyTask } from '../lib/types'
+import type { Area, Label, MyTask } from '../lib/types'
 
 // My tasks (#/me): every open card I am a member of, in all my workspaces,
 // grouped by due date. Grouping happens here (docs/essentials-spec.md, section 6).
@@ -25,6 +27,7 @@ import type { Label, MyTask } from '../lib/types'
 type GroupId = 'overdue' | 'today' | 'week' | 'later' | 'none' | 'done'
 const GROUP_ORDER: GroupId[] = ['overdue', 'today', 'week', 'later', 'none', 'done']
 const DAY = 86400_000
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Local-time buckets. Done cards first (so they never land in Overdue), stale done cards hidden. */
 function groupTasks(cards: MyTask[], now: number): Record<GroupId, MyTask[]> {
@@ -63,13 +66,16 @@ export function MyTasksPage() {
   const tasks = useMyTasks()
   useMyTasksLive()
   const workspaces = useMyWorkspaces()
+  const areasQuery = useAreas()
+  const areaList = areasQuery.data ?? []
   const now = useNow()
   const [params, setParams] = useSearchParams()
 
   const all = tasks.data?.cards ?? []
   const labels = new Map((tasks.data?.labels ?? []).map((l) => [l.id, l]))
+  const areas = new Map(areaList.map((a) => [a.id, a]))
 
-  // Filters live in the URL (?ws=<id>&r=<update token>), so a reload keeps them.
+  // Filters live in the URL (?ws=<id>&r=<update token>&area=<id|none>), so a reload keeps them.
   const wsParam = params.get('ws')
   const wsFilter = wsParam && (workspaces.data ?? []).some((w) => w.id === wsParam) ? wsParam : null
   const inWs = wsFilter ? all.filter((c) => c.board.workspace_id === wsFilter) : all
@@ -78,16 +84,25 @@ export function MyTasksPage() {
   const releaseFilter: ReleaseFocus = tasks.data
     ? resolveReleaseFocus(decodeFocusToken(params.get('r')) ?? 'all', releaseOptions)
     : 'all'
-  const visible = inWs.filter((c) => matchesReleaseFocus(c.release_id, releaseFilter))
-  const filtered = !!wsFilter || releaseFilter !== 'all'
+  // Areas are site-wide, so the area filter survives a workspace switch. An unknown id means all.
+  // While areas load, trust any id-shaped value: no unfiltered flash, and other filters keep it in the URL.
+  const areaParam = params.get('area')
+  const areaFilter =
+    areaParam === 'none' || (areaParam && (areasQuery.isPending ? UUID.test(areaParam) : areas.has(areaParam))) ? areaParam : null
+  const visible = inWs.filter(
+    (c) => matchesReleaseFocus(c.release_id, releaseFilter) && (!areaFilter || (c.area_id ?? 'none') === areaFilter),
+  )
+  const filtered = !!wsFilter || releaseFilter !== 'all' || !!areaFilter
 
-  const setFilter = (ws: string | null, r: ReleaseFocus) => {
+  const setFilter = (ws: string | null, r: ReleaseFocus, area: string | null = areaFilter) => {
     const next = new URLSearchParams(params)
     if (ws) next.set('ws', ws)
     else next.delete('ws')
     const token = encodeFocusToken(r)
     if (token) next.set('r', token)
     else next.delete('r')
+    if (area) next.set('area', area)
+    else next.delete('area')
     setParams(next, { replace: true })
   }
 
@@ -165,8 +180,38 @@ export function MyTasksPage() {
                 </MenuItem>
               </Menu>
             ) : null}
+            {areaList.length ? (
+              <Menu
+                align="end"
+                trigger={
+                  <FilterButton active={!!areaFilter}>
+                    {areaFilter === 'none' ? (
+                      t.teams.noArea
+                    ) : areaFilter ? (
+                      <AreaOptionLabel area={areas.get(areaFilter)!} />
+                    ) : (
+                      t.teamsTasks.allAreas
+                    )}
+                  </FilterButton>
+                }
+              >
+                <MenuItem icon={<Tick on={!areaFilter} />} onSelect={() => setFilter(wsFilter, releaseFilter, null)}>
+                  {t.teamsTasks.allAreas}
+                </MenuItem>
+                <MenuSeparator />
+                {areaList.map((a) => (
+                  <MenuItem key={a.id} icon={<Tick on={areaFilter === a.id} />} onSelect={() => setFilter(wsFilter, releaseFilter, a.id)}>
+                    <AreaOptionLabel area={a} />
+                  </MenuItem>
+                ))}
+                <MenuSeparator />
+                <MenuItem icon={<Tick on={areaFilter === 'none'} />} onSelect={() => setFilter(wsFilter, releaseFilter, 'none')}>
+                  {t.teams.noArea}
+                </MenuItem>
+              </Menu>
+            ) : null}
             {filtered ? (
-              <Button variant="ghost" size="sm" onClick={() => setFilter(null, 'all')}>
+              <Button variant="ghost" size="sm" onClick={() => setFilter(null, 'all', null)}>
                 <X size={16} /> {t.myTasks.clearFilters}
               </Button>
             ) : null}
@@ -195,9 +240,9 @@ export function MyTasksPage() {
         <EmptyState
           icon={<ListTodo size={32} />}
           title={t.myTasks.filteredTitle}
-          action={<Button onClick={() => setFilter(null, 'all')}>{t.myTasks.clearFilters}</Button>}
+          action={<Button onClick={() => setFilter(null, 'all', null)}>{t.myTasks.clearFilters}</Button>}
         >
-          {t.myTasks.filteredBody}
+          {areaList.length ? t.teamsTasks.filteredBody : t.myTasks.filteredBody}
         </EmptyState>
       ) : (
         <div className="space-y-8">
@@ -212,7 +257,7 @@ export function MyTasksPage() {
           ) : null}
           {GROUP_ORDER.map((id) =>
             groups[id].length ? (
-              <TaskGroup key={id} id={id} cards={groups[id]} labels={labels} now={now} showWorkspace={showWorkspace} />
+              <TaskGroup key={id} id={id} cards={groups[id]} labels={labels} areas={areas} now={now} showWorkspace={showWorkspace} />
             ) : null,
           )}
         </div>
@@ -267,6 +312,15 @@ function ReleaseOptionLabel({ r }: { r: Pick<ReleaseOption, 'name' | 'version' |
   )
 }
 
+function AreaOptionLabel({ area }: { area: Pick<Area, 'name' | 'color'> }) {
+  return (
+    <>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: labelCss(area.color) }} />
+      <span className="truncate">{area.name}</span>
+    </>
+  )
+}
+
 const groupTone: Record<GroupId, string> = {
   overdue: 'text-danger',
   today: 'text-fg',
@@ -280,12 +334,14 @@ function TaskGroup({
   id,
   cards,
   labels,
+  areas,
   now,
   showWorkspace,
 }: {
   id: GroupId
   cards: MyTask[]
   labels: Map<string, Label>
+  areas: Map<string, Area>
   now: number
   showWorkspace: boolean
 }) {
@@ -301,7 +357,7 @@ function TaskGroup({
       </h2>
       <ul ref={ref} className="space-y-1.5">
         {cards.map((card) => (
-          <TaskRow key={card.id} card={card} labels={labels} now={now} showWorkspace={showWorkspace} />
+          <TaskRow key={card.id} card={card} labels={labels} areas={areas} now={now} showWorkspace={showWorkspace} />
         ))}
       </ul>
     </section>
@@ -319,15 +375,18 @@ const dueTone: Record<DueState, { chip: string; icon: string }> = {
 function TaskRow({
   card,
   labels,
+  areas,
   now,
   showWorkspace,
 }: {
   card: MyTask
   labels: Map<string, Label>
+  areas: Map<string, Area>
   now: number
   showWorkspace: boolean
 }) {
   const t = useT()
+  const area = card.area_id ? areas.get(card.area_id) : undefined
   // Viewers of the card's workspace see the row read-only (no toggle, no Concluir).
   const canEdit = useCanEdit(card.board.workspace_id)
   const done = isCardDone(card, card.list)
@@ -378,6 +437,7 @@ function TaskRow({
               <span className="truncate">{card.list.name}</span>
             </span>
             {when ? <span className="sm:hidden">{when}</span> : null}
+            {area ? <AreaChip area={area} /> : null}
             {release ? (
               // Same chip as on the board and in the card modal; the tooltip adds the status.
               <ReleaseChip

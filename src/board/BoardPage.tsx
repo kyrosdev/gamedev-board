@@ -7,6 +7,7 @@ import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clo
 import { Plus, X } from 'lucide-react'
 import { useBoardRow, useCards, useCreateList, useLabels, useLists, useUpdateCard, useUpdateList } from '../api/board'
 import { useReleases } from '../api/releases'
+import { useAreas } from '../api/teams'
 import { useMembers } from '../api/workspaces'
 import { Button, IconButton } from '../components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
@@ -51,6 +52,7 @@ export function BoardPage() {
   const cards = useCards(boardId)
   const labels = useLabels(boardId)
   const members = useMembers(board.data?.workspace_id)
+  const areas = useAreas()
   const wsId = board.data?.workspace_id
   // Viewers read and comment only: no add list, no quick add, no drag and drop.
   const canEdit = useCanEdit(wsId)
@@ -94,8 +96,8 @@ export function BoardPage() {
   } else if (urlF !== seenF && urlF === expectedF) {
     setSeenF(urlF)
   }
-  // Ids that are not labels of this board or members of the workspace are dropped once both load.
-  const known = pruneFilter(filter, labels.data, members.data)
+  // Ids that are not labels of this board, members of the workspace or areas are dropped once they load.
+  const known = pruneFilter(filter, labels.data, members.data, areas.data)
   if (known !== filter) setFilter(known)
   useEffect(() => {
     if (wsId && urlFocus) setReleaseFocus(wsId, { focus: urlFocus.focus })

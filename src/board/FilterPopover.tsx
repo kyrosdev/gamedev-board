@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Check, Filter } from 'lucide-react'
+import { useAreas } from '../api/teams'
 import { Button } from '../components/ui/Button'
 import { Pop } from '../components/ui/Pop'
 import { Avatar } from '../components/ui/Avatar'
@@ -110,6 +111,8 @@ export function FilterPopover({ filter, onChange, labels, members, releases, foc
   const count = filterCount(filter)
   const clearable = count > 0 || focus !== 'all'
   const showFocus = releases.length > 0 || focus !== 'all'
+  const areas = useAreas().data ?? []
+  const showAreas = areas.length > 0 || filter.areas.length > 0
   return (
     <Pop
       title={t.filter.title}
@@ -159,6 +162,21 @@ export function FilterPopover({ filter, onChange, labels, members, releases, foc
           <span className="truncate">{m.profiles?.display_name ?? t.common.formerMember}</span>
         </Row>
       ))}
+      {showAreas ? (
+        <>
+          <p className="mt-3 mb-1 px-1 text-xs font-medium text-faint">{t.teams.areas}</p>
+          {areas.map((a) => (
+            <Row key={a.id} checked={filter.areas.includes(a.id)} onClick={() => onChange({ ...filter, areas: toggle(filter.areas, a.id) })}>
+              <ReleaseDot color={a.color} />
+              <span className="min-w-0 flex-1 truncate">{a.name}</span>
+            </Row>
+          ))}
+          <Row checked={filter.areas.includes('none')} onClick={() => onChange({ ...filter, areas: toggle(filter.areas, 'none') })}>
+            <span aria-hidden className="size-2.5 shrink-0 rounded-full border border-dashed border-line-strong" />
+            <span className="min-w-0 flex-1 truncate">{t.teams.noArea}</span>
+          </Row>
+        </>
+      ) : null}
       {labels.length ? <p className="mt-3 mb-1 px-1 text-xs font-medium text-faint">{t.filter.labels}</p> : null}
       {labels.map((l) => (
         <Row key={l.id} checked={filter.labels.includes(l.id)} onClick={() => onChange({ ...filter, labels: toggle(filter.labels, l.id) })}>

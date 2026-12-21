@@ -12,6 +12,10 @@ import { ctxBoardsNs } from './ctxBoards'
 import { ctxCardsNs } from './ctxCards'
 import { ctxNavNs } from './ctxNav'
 import { completeNs } from './complete'
+import { teamsNs } from './teams'
+import { teamsAdminNs } from './teamsAdmin'
+import { teamsCardNs } from './teamsCard'
+import { teamsTasksNs } from './teamsTasks'
 
 export const en: typeof pt = {
   ...core,
@@ -27,4 +31,8 @@ export const en: typeof pt = {
   ...ctxCardsNs,
   ...ctxNavNs,
   ...completeNs,
+  ...teamsNs,
+  ...teamsAdminNs,
+  ...teamsCardNs,
+  ...teamsTasksNs,
 }

@@ -203,6 +203,7 @@ export function useCreateCard(boardId: string) {
         cover_attachment_id: null,
         cover_size: 'normal',
         release_id: card.releaseId ?? null,
+        area_id: null,
         archived_at: null,
         created_by: userId,
         created_at: now,

@@ -397,6 +397,7 @@ present only when not empty:
 | --- | --- | --- |
 | `r` | update focus | `encodeFocusToken(focus)`: `none` or a release id |
 | `l` | label filter | label ids joined by `,` |
+| `a` | area filter | area ids and/or `none`, joined by `,` |
 | `m` | member filter | user ids joined by `,` |
 | `d` | due filter | `overdue`, `soon`, `done`, `none` joined by `,` |
 | `me` | only my cards (hotkey q) | `1` |

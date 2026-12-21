@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { UserPlus } from 'lucide-react'
+import { useTeamIndex } from '../api/teams'
 import { useAddMember, useDirectory, useLeaveWorkspace, useMembers, useMyWorkspaces, useRemoveMember, useSetMemberRole, useWorkspace } from '../api/workspaces'
 import { getLang, useT } from '../i18n'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { Confirm } from '../components/ui/Confirm'
+import { FunctionChip } from '../components/teams/FunctionChip'
 import { Modal } from '../components/ui/Modal'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { inputClass, labelClass } from '../components/ui/fields'
@@ -30,7 +32,9 @@ export function MembersPage() {
   const leave = useLeaveWorkspace(wsId)
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
-  useLiveTopic(wsId ? `workspace:${wsId}` : null, [qk.workspaces, qk.workspace(wsId), qk.directory(wsId)])
+  const team = useTeamIndex()
+  // A person's functions changing also arrives as a profiles change on this topic.
+  useLiveTopic(wsId ? `workspace:${wsId}` : null, [qk.workspaces, qk.workspace(wsId), qk.directory(wsId), qk.profileFunctions])
 
   if (ws.isPending) return <div className="mx-auto max-w-3xl px-4 py-8"><Skeleton className="h-10 w-64" /></div>
   if (ws.isError) return <ErrorState error={ws.error} onRetry={() => ws.refetch()} />
@@ -75,6 +79,7 @@ export function MembersPage() {
         <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
           {list.map((m) => {
             const me = m.user_id === userId
+            const fns = team.functionsOf(m.user_id)
             return (
               <li key={m.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={m.profiles?.display_name} color={m.profiles?.avatar_color} path={m.profiles?.avatar_path} size={34} />
@@ -84,6 +89,13 @@ export function MembersPage() {
                     {me ? <span className="font-normal text-muted"> {t.account.you}</span> : null}
                   </p>
                   <p className="truncate text-xs text-faint">@{m.profiles?.username}</p>
+                  {fns.length ? (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {fns.map((f) => (
+                        <FunctionChip key={f.id} fn={f} />
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
                 {canSetRoles && !me && (m.role !== 'owner' || siteAdmin) ? (
                   <select

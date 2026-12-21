@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Ban, Building2, KeyRound, MoreHorizontal, Pencil, Shield, ShieldOff, Trash2, UserCheck, UserPlus } from 'lucide-react'
 import { useAdminAction, useAdminUsers, useAllMemberships, useAllWorkspaces } from '../api/admin'
+import { useTeamIndex } from '../api/teams'
+import { TeamsAdminSection } from '../components/teams/admin/TeamsAdminSection'
+import { UserFunctionsPicker } from '../components/teams/admin/UserFunctionsPicker'
 import { Avatar } from '../components/ui/Avatar'
 import { Button, IconButton } from '../components/ui/Button'
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu'
@@ -22,6 +25,7 @@ export function AdminPage() {
   const ta = t.admin
   const users = useAdminUsers()
   const action = useAdminAction()
+  const team = useTeamIndex()
   const { userId } = useAuth()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [q, setQ] = useState('')
@@ -68,6 +72,7 @@ export function AdminPage() {
                     @{u.username}
                     {u.discord_id ? ` · Discord ${u.discord_id}` : ''}
                   </p>
+                  {team.isLoading || team.isError ? null : <UserFunctionsPicker user={u} team={team} />}
                 </div>
                 <Menu trigger={<IconButton label={ta.actionsFor(u.display_name)}><MoreHorizontal size={17} /></IconButton>}>
                   <MenuItem icon={<Pencil size={15} />} onSelect={() => setDialog({ kind: 'edit', user: u })}>
@@ -116,6 +121,8 @@ export function AdminPage() {
           {list.length === 0 ? <li className="px-4 py-8 text-center text-sm text-faint">{ta.noneFound}</li> : null}
         </ul>
       )}
+
+      <TeamsAdminSection team={team} />
 
       <CreateUserDialog open={dialog?.kind === 'create'} onClose={close} />
       {dialog && dialog.kind === 'edit' ? <EditUserDialog user={dialog.user} onClose={close} /> : null}
