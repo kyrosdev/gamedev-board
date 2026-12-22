@@ -4,6 +4,7 @@ import { qk } from '../lib/keys'
 import { byPosition, keyAfterLast } from '../lib/position'
 import { useAuth } from '../hooks/auth-context'
 import { tr } from '../i18n'
+import { isCardDone } from '../lib/done'
 import type { Activity, Board, BoardCard, CardDetail, CardRow, Label, List } from '../lib/types'
 
 // Queries ------------------------------------------------------------------
@@ -45,7 +46,9 @@ export function useArchivedLists(boardId: string, enabled: boolean) {
 // by the update page and My tasks (api/releases.ts).
 export const CARD_SELECT =
   '*, card_labels(label_id), card_members(user_id), checklists(checklist_items(done)), comments(count), ' +
-  'attachments!attachments_card_id_fkey(count), cover:attachments!cards_cover_attachment_fk(storage_path)'
+  'attachments!attachments_card_id_fkey(count), cover:attachments!cards_cover_attachment_fk(storage_path), ' +
+  'blockers:card_blockers!card_blockers_card_id_fkey(blocker:cards!card_blockers_blocker_id_fkey(' +
+  'id, due_done, archived_at, list:lists(is_done, archived_at), board:boards(archived_at)))'
 
 export interface CardQueryRow extends CardRow {
   card_labels: { label_id: string }[]
@@ -54,10 +57,19 @@ export interface CardQueryRow extends CardRow {
   comments: { count: number }[]
   attachments: { count: number }[]
   cover: { storage_path: string } | null
+  blockers: {
+    blocker: {
+      id: string
+      due_done: boolean
+      archived_at: string | null
+      list: { is_done: boolean; archived_at: string | null } | null
+      board: { archived_at: string | null } | null
+    } | null
+  }[]
 }
 
 export function toBoardCard(row: CardQueryRow): BoardCard {
-  const { card_labels, card_members, checklists, comments, attachments, cover, ...rest } = row
+  const { card_labels, card_members, checklists, comments, attachments, cover, blockers, ...rest } = row
   const items = checklists.flatMap((c) => c.checklist_items)
   return {
     ...rest,
@@ -68,6 +80,11 @@ export function toBoardCard(row: CardQueryRow): BoardCard {
     comment_count: comments[0]?.count ?? 0,
     attachment_count: attachments[0]?.count ?? 0,
     cover_path: cover?.storage_path ?? null,
+    // Open blockers only: a done card, or one archived with its list or board, no longer blocks.
+    blocked_count: (blockers ?? []).filter(
+      ({ blocker: c }) =>
+        c && !c.archived_at && !c.list?.archived_at && !c.board?.archived_at && !isCardDone(c, c.list),
+    ).length,
   }
 }
 
@@ -216,6 +233,7 @@ export function useCreateCard(boardId: string) {
         comment_count: 0,
         attachment_count: 0,
         cover_path: null,
+        blocked_count: 0,
       }
       qc.setQueryData<BoardCard[]>(qk.cards(boardId), [...(prev ?? []), optimistic].sort(byPosition))
     },

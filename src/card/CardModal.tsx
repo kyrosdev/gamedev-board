@@ -10,6 +10,8 @@ import {
   CircleCheck,
   Clock,
   CreditCard,
+  LayoutTemplate,
+  Lock,
   Milestone,
   Paperclip,
   RotateCcw,
@@ -42,6 +44,8 @@ import { labelCss, labelInkFor } from '../lib/palette'
 import { keepOpenOnToast } from '../lib/toasts'
 import type { CardDetail, Label, List, PersonRef, WorkspaceMember } from '../lib/types'
 import { Attachments, type AttachmentsHandle } from './Attachments'
+import { BlockerPicker, CardBlockers } from './CardBlockers'
+import { SaveAsTemplate } from '../components/templates/SaveAsTemplate'
 import { Checklists, NewChecklistForm } from './Checklists'
 import { Comments } from './Comments'
 import { DescriptionEditor } from './DescriptionEditor'
@@ -386,6 +390,7 @@ function CardBody({
             ) : null}
 
             <Checklists card={card} mutations={checklistMutations} canEdit={canEdit} />
+            {workspaceId ? <CardBlockers card={card} workspaceId={workspaceId} canEdit={canEdit} /> : null}
             <Attachments ref={attachmentsRef} card={card} workspaceId={workspaceId} canEdit={canEdit} />
             <Comments card={card} people={people} />
           </div>
@@ -413,6 +418,9 @@ function CardBody({
                 <NewChecklistForm card={card} mutations={checklistMutations} onDone={() => setChecklistOpen(false)} />
               </Pop>
               <DatesPicker card={card} trigger={<SideButton icon={<Clock size={15} />}>{t.card.dates}</SideButton>} />
+              {workspaceId ? (
+                <BlockerPicker card={card} workspaceId={workspaceId} trigger={<SideButton icon={<Lock size={15} />}>{t.blockers.blockedBy}</SideButton>} />
+              ) : null}
               <SideButton icon={<Paperclip size={15} />} onClick={() => attachmentsRef.current?.pickFiles()}>
                 {t.card.attachment}
               </SideButton>
@@ -423,6 +431,13 @@ function CardBody({
                 <SideButton icon={<CircleCheck size={15} />} onClick={() => void requestCompleteCard(card)}>
                   {t.complete.action}
                 </SideButton>
+              ) : null}
+              {workspaceId ? (
+                <SaveAsTemplate
+                  card={card}
+                  workspaceId={workspaceId}
+                  trigger={<SideButton icon={<LayoutTemplate size={15} />}>{t.templates.saveAs}</SideButton>}
+                />
               ) : null}
               {workspaceId ? (
                 <MovePicker card={card} workspaceId={workspaceId} trigger={<SideButton icon={<ArrowRight size={15} />}>{t.card.move}</SideButton>} />

@@ -23,6 +23,17 @@ interface PopProps {
   fit?: boolean
 }
 
+/**
+ * Radix focuses the first tabbable element on open (the close button). A field
+ * marked `data-autofocus` gets the focus instead (React's autoFocus loses to it).
+ */
+function focusMarkedField(e: Event) {
+  const field = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-autofocus]')
+  if (!field) return
+  e.preventDefault()
+  field.focus()
+}
+
 const MOBILE_QUERY = '(max-width: 639.98px)'
 const WIDE_QUERY = '(min-width: 768px)'
 
@@ -55,6 +66,7 @@ export function Pop({ trigger, title, children, open, onOpenChange, align = 'sta
           <Dialog.Content
             aria-describedby={undefined}
             onInteractOutside={keepOpenOnToast}
+            onOpenAutoFocus={focusMarkedField}
             className="anim-sheet fixed inset-x-0 bottom-0 z-50 max-h-[90vh] overflow-y-auto rounded-t-xl border-t border-line bg-surface p-3 pb-6 shadow-pop outline-none"
           >
             <div className="mb-2 flex items-center justify-between">
@@ -80,6 +92,7 @@ export function Pop({ trigger, title, children, open, onOpenChange, align = 'sta
           sideOffset={6}
           collisionPadding={8}
           sticky={beside ? 'always' : 'partial'}
+          onOpenAutoFocus={focusMarkedField}
           className={`anim-pop z-50 ${width} ${fit ? 'max-h-(--radix-popover-content-available-height)' : 'max-h-[min(70vh,var(--radix-popover-content-available-height))]'} max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-pop outline-none`}
         >
           <div className="mb-2 flex items-center justify-between">

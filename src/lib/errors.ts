@@ -17,6 +17,9 @@ export function errorMessage(err: unknown): string {
   const msg = (e.message ?? String(err)).trim()
   const key = SERVER_KEYS.get(msg)
   if (key) return t.server[key]
+  // "Bloqueado por" rules raise a bare code (private.card_blockers_check).
+  const blockerErrors = tr().blockers.errors
+  if (Object.hasOwn(blockerErrors, msg)) return blockerErrors[msg as keyof typeof blockerErrors]
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) return t.offline
   if (e.code === '42501' && /row-level security/i.test(msg)) return t.forbidden
   if (e.code === '23505') return t.duplicate

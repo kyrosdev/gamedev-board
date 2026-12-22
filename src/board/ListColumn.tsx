@@ -7,9 +7,13 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, CircleCheck, CircleOff, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { Archive, CircleCheck, CircleOff, LayoutTemplate, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
 import { nextCardPosition, useBoardRow, useCreateCard, useUpdateList } from '../api/board'
 import { useReleases, useToggleListDone } from '../api/releases'
+import { templateErrorMessage, useCreateCardFromTemplate, type CardTemplate } from '../api/templates'
+import { TemplatePicker } from '../components/templates/TemplatePicker'
 import { Button, IconButton } from '../components/ui/Button'
 import { ContextMenu, Menu, MenuItem } from '../components/ui/Menu'
 import { useCanEdit } from '../hooks/useCanEdit'
@@ -319,6 +323,15 @@ function CardComposer({
   const releaseId = releases ? releaseForNewCard(resolveReleaseFocus(focus, releases)) : null
   const target = releaseId ? releases?.find((r) => r.id === releaseId) : undefined
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const navigate = useNavigate()
+  const fromTemplate = useCreateCardFromTemplate(boardId)
+  // The template picker takes focus from the field: while it is open (or a
+  // card is being made from it) leaving the empty field does not close the
+  // composer. Refs, because the blur fires before the next render.
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerOpenRef = useRef(false)
+  const busyRef = useRef(false)
+  const composerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     inputRef.current?.scrollIntoView({ block: 'nearest' })
@@ -336,8 +349,46 @@ function CardComposer({
     })
   }
 
+  const onPickerChange = (open: boolean) => {
+    pickerOpenRef.current = open
+    setPickerOpen(open)
+    // Closed without a pick: same as leaving the empty field, unless the
+    // focus stayed in the composer (a click on the field, or Escape, which
+    // returns it to the trigger). Next frame, once the focus has moved.
+    if (open || busyRef.current || title.trim()) return
+    requestAnimationFrame(() => {
+      const root = composerRef.current
+      if (!root || pickerOpenRef.current || busyRef.current) return
+      if (root.contains(document.activeElement)) inputRef.current?.focus()
+      else onClose()
+    })
+  }
+
+  const pickTemplate = async (template: CardTemplate) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    pickerOpenRef.current = false
+    setPickerOpen(false)
+    try {
+      const cardId = await fromTemplate.mutateAsync({
+        templateId: template.id,
+        listId,
+        title,
+        position: nextCardPosition(qc, boardId, listId),
+        releaseId,
+      })
+      navigate(`/b/${boardId}/c/${cardId}`)
+      onClose()
+    } catch (e) {
+      toast.error(templateErrorMessage(e))
+      inputRef.current?.focus()
+    } finally {
+      busyRef.current = false
+    }
+  }
+
   return (
-    <div className="pb-1">
+    <div ref={composerRef} className="pb-1">
       <textarea
         ref={inputRef}
         autoFocus
@@ -354,7 +405,7 @@ function CardComposer({
           if (e.key === 'Escape') onClose()
         }}
         onBlur={() => {
-          if (!title.trim()) onClose()
+          if (!title.trim() && !pickerOpenRef.current && !busyRef.current) onClose()
         }}
         className="block w-full resize-none rounded-lg bg-tile px-3 py-2 text-sm shadow-tile outline-none placeholder:text-faint focus:ring-2 focus:ring-accent"
       />
@@ -364,10 +415,32 @@ function CardComposer({
           <ReleaseChip release={target} className="shrink-0" />
         </p>
       ) : null}
+      {fromTemplate.isPending ? <p className="mt-1.5 px-0.5 text-xs text-muted">{t.templates.creating}</p> : null}
       <div className="mt-2 flex items-center gap-1">
         <Button variant="primary" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={submit}>
           {t.list.add}
         </Button>
+        {wsId ? (
+          <TemplatePicker
+            workspaceId={wsId}
+            open={pickerOpen}
+            onOpenChange={onPickerChange}
+            onPick={(template) => void pickTemplate(template)}
+            note={title.trim() ? t.templates.pickWithTitle(title.trim()) : undefined}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2"
+                title={t.templates.composerHint}
+                disabled={fromTemplate.isPending}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                <LayoutTemplate size={15} /> {t.templates.composerButton}
+              </Button>
+            }
+          />
+        ) : null}
         <IconButton label={t.common.cancel} onMouseDown={(e) => e.preventDefault()} onClick={onClose}>
           <X size={16} />
         </IconButton>

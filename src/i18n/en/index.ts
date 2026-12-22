@@ -18,6 +18,9 @@ import { teamsCardNs } from './teamsCard'
 import { teamsTasksNs } from './teamsTasks'
 import { teamsForNs } from './teamsFor'
 import { notificationsNs } from './notifications'
+import { blockersNs } from './blockers'
+import { templatesNs } from './templates'
+import { discordNs } from './discord'
 
 export const en: typeof pt = {
   ...core,
@@ -39,4 +42,7 @@ export const en: typeof pt = {
   ...teamsTasksNs,
   ...teamsForNs,
   ...notificationsNs,
+  ...blockersNs,
+  ...templatesNs,
+  ...discordNs,
 }

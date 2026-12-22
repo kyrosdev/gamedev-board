@@ -134,6 +134,24 @@ export interface BoardCard extends CardRow {
   comment_count: number
   attachment_count: number
   cover_path: string | null
+  /** Open cards this card waits for ("Bloqueado por"): not archived and not done. */
+  blocked_count: number
+}
+
+/** A card on the other side of a "Bloqueado por" link, as the card modal lists it. */
+export interface BlockerCard {
+  id: string
+  title: string
+  board_id: string
+  board_name: string
+  done: boolean
+  archived: boolean
+}
+
+/** Both sides of a card's links: cards it waits for and cards waiting for it. */
+export interface CardBlockers {
+  blockedBy: BlockerCard[]
+  blocks: BlockerCard[]
 }
 
 export interface ChecklistItem {

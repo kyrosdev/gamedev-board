@@ -27,6 +27,8 @@ export const qk = {
   // selectors without an extra hook. Everything for one update page lives
   // under ['r', releaseId]; My tasks under ['me'].
   releases: (wsId: string) => ['ws', wsId, 'releases'] as const,
+  // Card templates: under ['ws', wsId] for the same reason as releases.
+  templates: (wsId: string) => ['ws', wsId, 'templates'] as const,
   release: (releaseId: string) => ['r', releaseId] as const,
   releaseCards: (releaseId: string) => ['r', releaseId, 'cards'] as const,
   allReleasePages: ['r'] as const,

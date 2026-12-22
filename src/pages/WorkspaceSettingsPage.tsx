@@ -10,6 +10,8 @@ import { EmptyState, ErrorState, Skeleton } from '../components/ui/States'
 import { inputClass, labelClass } from '../components/ui/fields'
 import { WorkspaceIcon } from '../components/workspaces/WorkspaceIcon'
 import { useAuth } from '../hooks/auth-context'
+import { DiscordSection } from '../components/discord/DiscordSection'
+import { TemplatesSection } from '../components/templates/TemplatesSection'
 import { useLiveTopic } from '../hooks/useLiveTopic'
 import { useT } from '../i18n'
 import { errorMessage } from '../lib/errors'
@@ -17,7 +19,7 @@ import { fitBackground, IMAGE_TYPES, removeImages, resizeImage, uploadImage } fr
 import { qk } from '../lib/keys'
 import { AVATAR_SWATCHES } from '../lib/palette'
 import type { Workspace } from '../lib/types'
-import { canManageWorkspace } from '../lib/roles'
+import { canEditWorkspace, canManageWorkspace } from '../lib/roles'
 import { WorkspaceHeader } from './WorkspaceHeader'
 
 const RAW_LIMIT = 20 * 1024 * 1024
@@ -41,12 +43,19 @@ export function WorkspaceSettingsPage() {
   }
   const myWs = mine.data?.find((w) => w.id === wsId)
   const canManage = canManageWorkspace(myWs, !!profile?.is_admin)
+  // Same source as canManage: both stay hidden until the role is known.
+  const canEdit = canEditWorkspace(myWs)
+  // The "only admins" note covers the whole page, so it shows only when nothing below is editable.
+  const readOnly = !canManage && !canEdit && !mine.isPending
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <WorkspaceHeader ws={ws.data} mine={myWs} />
       <div className="max-w-2xl space-y-6">
-        {canManage ? <Appearance key={ws.data.id} ws={ws.data} /> : <p className="text-sm text-muted">{t.workspaceHeader.onlyAdmins}</p>}
+        {canManage ? <Appearance key={ws.data.id} ws={ws.data} /> : null}
+        {readOnly ? <p className="text-sm text-muted">{t.workspaceHeader.onlyAdmins}</p> : null}
+        {canEdit ? <TemplatesSection workspaceId={ws.data.id} canEdit /> : null}
+        {canManage ? <DiscordSection workspaceId={ws.data.id} /> : null}
         {profile?.is_admin ? <DangerZone ws={ws.data} /> : null}
       </div>
     </div>

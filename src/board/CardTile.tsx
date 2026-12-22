@@ -6,7 +6,7 @@ import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/el
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge'
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
-import { AlignLeft, CheckSquare, CircleCheck, Clock, MessageSquare, Paperclip } from 'lucide-react'
+import { AlignLeft, CheckSquare, CircleCheck, Clock, Lock, MessageSquare, Paperclip } from 'lucide-react'
 import { useSignedUrl } from '../api/card'
 import { useAreas, useTeamFunctions } from '../api/teams'
 import { AreaChip } from '../components/teams/AreaChip'
@@ -127,6 +127,8 @@ export function CardTile({
   const doneMark = !card.due_at && isCardDone(card, { is_done: listDone })
   const hasDescription = !!card.description && JSON.stringify(card.description).includes('"text"')
   const checklistComplete = card.checklist_total > 0 && card.checklist_done === card.checklist_total
+  // Waiting for open cards ("Bloqueado por"); a done card shows no lock.
+  const blocked = card.blocked_count > 0 && !isCardDone(card, { is_done: listDone })
   const open = () => navigate(`/b/${card.board_id}/c/${card.id}`)
   // The image wins over the color, as in the card modal.
   const coverImage = card.cover_path
@@ -134,7 +136,7 @@ export function CardTile({
   // Full covers: the cover is the whole tile, labels and badges hide (like Trello).
   const full = card.cover_size === 'full' && !!(coverImage || coverColor)
   const hasBadges =
-    !!release || showArea || !!fn || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
+    blocked || !!release || showArea || !!fn || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
 
   return (
     <div className="relative" data-card-id={card.id}>
@@ -191,6 +193,15 @@ export function CardTile({
                 <p className="text-sm leading-snug break-words">{card.title}</p>
                 {hasBadges ? (
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    {blocked ? (
+                      <span
+                        className="inline-flex h-6 items-center gap-1 rounded-md bg-warning-soft px-1.5 font-mono text-fg tabular-nums"
+                        title={t.blockers.tileTitle(card.blocked_count)}
+                      >
+                        <Lock size={14} className="text-warning" />
+                        {card.blocked_count}
+                      </span>
+                    ) : null}
                     {release ? <ReleaseChip release={release} /> : null}
                     {showArea ? <AreaChip area={area} /> : null}
                     {fn ? (
