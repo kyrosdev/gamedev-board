@@ -23,5 +23,13 @@ export const notificationsNs = {
     shortcut: 'Abrir as notificações',
     /** Accessible name of the @mention suggestion list. */
     mentionList: 'Pessoas para marcar',
+    desktopTitle: 'Avisos no PC',
+    desktopHint: 'Ligados: aparecem no PC quando o site está em outra aba ou minimizado.',
+    desktopBlocked: 'Bloqueados pelo navegador. Libere em Notificações, no cadeado da barra de endereço.',
+    desktopHintOff: 'Ative para ver os avisos no PC quando o site estiver em outra aba ou minimizado.',
+    desktopOn: 'Ativar',
+    desktopOff: 'Desligar',
+    desktopReadyTitle: 'Avisos no PC ligados',
+    desktopReadyBody: 'Você vai ver aqui as notificações do Gamedev Board.',
   },
 }

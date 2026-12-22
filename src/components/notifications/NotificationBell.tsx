@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useMatch, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { AlarmClock, Bell, Briefcase, CircleAlert } from 'lucide-react'
+import { AlarmClock, Bell, Briefcase, CircleAlert, Monitor } from 'lucide-react'
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications, useUnreadCount } from '../../api/notifications'
 import { useAuth } from '../../hooks/auth-context'
+import { disableDesktopNotify, enableDesktopNotify, showDesktop, useDesktopNotify } from '../../hooks/useDesktopNotify'
 import { useLiveTopic } from '../../hooks/useLiveTopic'
 import { useNow } from '../../hooks/useNow'
 import { tr, useT } from '../../i18n'
@@ -73,16 +74,23 @@ export function NotificationBell({ open, onOpenChange }: { open: boolean; onOpen
     seen.current = { newest, ids }
     if (!prev) return
     const fresh = rows.filter((n) => !n.read_at && (at(n) > prev.newest || (at(n) === prev.newest && !prev.ids.has(n.id))))
-    if (!fresh.length || open) return
+    if (!fresh.length) return
     const s = tr().notifications
+    // The PC notification checks focus itself (an open panel in a window you
+    // left still deserves one); the toast is skipped while the panel shows the rows.
     if (fresh.length === 1) {
       const n = fresh[0]
+      showDesktop({ title: notificationText(n, Date.now()), body: n.card.title, tag: n.id, onClick: () => openCard(n) })
+      if (open) return
       toast(notificationText(n, Date.now()), {
         id: 'notifications',
         description: n.card.title,
         action: { label: s.open, onClick: () => openCard(n) },
       })
     } else {
+      // Fixed tag: tabs that counted the burst differently still share one.
+      showDesktop({ title: s.many(fresh.length), tag: 'many', onClick: openPanel })
+      if (open) return
       toast(s.many(fresh.length), { id: 'notifications', action: { label: s.open, onClick: openPanel } })
     }
   })
@@ -148,6 +156,7 @@ export function NotificationBell({ open, onOpenChange }: { open: boolean; onOpen
           <NotificationList rows={list.data} onOpen={openCard} />
         </>
       )}
+      <DesktopToggle />
     </Pop>
   )
 }
@@ -192,6 +201,36 @@ function NotificationRow({ n, now, onOpen }: { n: AppNotification; now: number; 
         ) : null}
       </button>
     </li>
+  )
+}
+
+/** Panel footer: switch the PC (system) notifications on or off. */
+function DesktopToggle() {
+  const tn = useT().notifications
+  const state = useDesktopNotify()
+  if (state === 'unsupported') return null
+  const turnOn = async () => {
+    if ((await enableDesktopNotify()) === 'on') {
+      showDesktop({ title: tn.desktopReadyTitle, body: tn.desktopReadyBody, tag: 'desktop-ready' }, true)
+    }
+  }
+  return (
+    <div className="mt-2 flex items-center gap-2.5 border-t border-line px-1 pt-2.5">
+      <Monitor size={16} aria-hidden className="shrink-0 text-muted" />
+      <p role="status" className="min-w-0 flex-1 text-xs text-muted">
+        <span className="block font-medium text-fg">{tn.desktopTitle}</span>
+        {state === 'blocked' ? tn.desktopBlocked : state === 'on' ? tn.desktopHint : tn.desktopHintOff}
+      </p>
+      {state === 'on' ? (
+        <Button size="sm" variant="ghost" onClick={disableDesktopNotify}>
+          {tn.desktopOff}
+        </Button>
+      ) : state !== 'blocked' ? (
+        <Button size="sm" onClick={turnOn}>
+          {tn.desktopOn}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 

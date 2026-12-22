@@ -20,5 +20,13 @@ export const notificationsNs: typeof Pt = {
     open: 'Open',
     shortcut: 'Open notifications',
     mentionList: 'People to mention',
+    desktopTitle: 'PC alerts',
+    desktopHint: 'On: shown on your PC while the site is in another tab or minimized.',
+    desktopBlocked: 'Blocked by the browser. Allow Notifications from the lock icon in the address bar.',
+    desktopHintOff: 'Turn on to get alerts on your PC while the site is in another tab or minimized.',
+    desktopOn: 'Turn on',
+    desktopOff: 'Turn off',
+    desktopReadyTitle: 'PC alerts are on',
+    desktopReadyBody: 'Gamedev Board notifications will show up here.',
   },
 }
