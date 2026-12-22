@@ -8,8 +8,9 @@ import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clo
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import { AlignLeft, CheckSquare, CircleCheck, Clock, MessageSquare, Paperclip } from 'lucide-react'
 import { useSignedUrl } from '../api/card'
-import { useAreas } from '../api/teams'
+import { useAreas, useTeamFunctions } from '../api/teams'
 import { AreaChip } from '../components/teams/AreaChip'
+import { FunctionChip } from '../components/teams/FunctionChip'
 import { Avatar } from '../components/ui/Avatar'
 import { ContextMenu } from '../components/ui/Menu'
 import { useT } from '../i18n'
@@ -67,6 +68,12 @@ export function CardTile({
   // One shared site-wide query; an unknown id (area just deleted) shows nothing.
   const areas = useAreas()
   const area = card.area_id ? areas.data?.find((a) => a.id === card.area_id) : undefined
+  // Who the card is for ("Para"): same rule, an unknown id shows nothing.
+  const functions = useTeamFunctions()
+  const fnRow = card.function_id ? functions.data?.find((f) => f.id === card.function_id) : undefined
+  const fn = fnRow ? { name: fnRow.name, area: areas.data?.find((a) => a.id === fnRow.area_id) ?? null } : undefined
+  // The function chip already carries its area's color: skip the area chip when it says the same.
+  const showArea = !!area && !(fnRow && fnRow.area_id === area.id)
 
   useEffect(() => {
     const el = ref.current
@@ -127,7 +134,7 @@ export function CardTile({
   // Full covers: the cover is the whole tile, labels and badges hide (like Trello).
   const full = card.cover_size === 'full' && !!(coverImage || coverColor)
   const hasBadges =
-    !!release || !!area || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
+    !!release || showArea || !!fn || doneMark || !!due || hasDescription || !!card.checklist_total || !!card.comment_count || !!card.attachment_count || members.length > 0
 
   return (
     <div className="relative" data-card-id={card.id}>
@@ -185,7 +192,13 @@ export function CardTile({
                 {hasBadges ? (
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                     {release ? <ReleaseChip release={release} /> : null}
-                    {area ? <AreaChip area={area} /> : null}
+                    {showArea ? <AreaChip area={area} /> : null}
+                    {fn ? (
+                      <span className="inline-flex h-6 items-center">
+                        <span className="sr-only">{t.teamsFor.label}: </span>
+                        <FunctionChip fn={fn} />
+                      </span>
+                    ) : null}
                     {doneMark ? (
                       <span className="inline-flex h-6 items-center" title={t.cardTile.done}>
                         <CircleCheck size={16} className="text-success" />

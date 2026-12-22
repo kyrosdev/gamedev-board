@@ -92,6 +92,8 @@ export interface CardRow {
   release_id: string | null
   /** Area ("ramo") of the card, or null. Site-wide, see Area. */
   area_id: string | null
+  /** Team function the card is meant for ("Para": Scripter...), or null. Site-wide, see TeamFunction. */
+  function_id: string | null
   archived_at: string | null
   created_by: string | null
   created_at: string

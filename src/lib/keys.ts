@@ -32,6 +32,10 @@ export const qk = {
   allReleasePages: ['r'] as const,
   me: ['me'] as const,
   myTasks: ['me', 'cards'] as const,
+  // "Para a sua função": open cards meant for one of my functions, nobody on
+  // them yet. Under qk.myTasks on purpose: everything that refreshes My tasks
+  // (card edits, live events, the done flow) refreshes this too.
+  functionTasks: ['me', 'cards', 'function'] as const,
   // Areas, team functions and who has which function (site-wide, small).
   // Invalidate ['teams'] to refresh all three.
   teams: ['teams'] as const,

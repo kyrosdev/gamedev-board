@@ -5,6 +5,7 @@ import {
   AlignLeft,
   Archive,
   ArrowRight,
+  Briefcase,
   CheckSquare,
   CircleCheck,
   Clock,
@@ -21,10 +22,12 @@ import {
 import { useDeleteCard, useUpdateCard } from '../api/board'
 import { useCardDetail, useChecklistMutations, useSignedUrl } from '../api/card'
 import { useReleases } from '../api/releases'
-import { useAreas } from '../api/teams'
+import { useAreas, useTeamFunctions } from '../api/teams'
 import { ReleaseChip } from '../board/CardTile'
 import { AreaChip } from '../components/teams/AreaChip'
 import { AreaPicker } from '../components/teams/card/AreaPicker'
+import { FunctionPicker } from '../components/teams/card/FunctionPicker'
+import { FunctionChip } from '../components/teams/FunctionChip'
 import { Avatar } from '../components/ui/Avatar'
 import { Button } from '../components/ui/Button'
 import { Confirm } from '../components/ui/Confirm'
@@ -186,6 +189,10 @@ function CardBody({
   const release = card.release_id ? releases.data?.find((r) => r.id === card.release_id) : undefined
   const areas = useAreas()
   const area = card.area_id ? areas.data?.find((a) => a.id === card.area_id) : undefined
+  // Who the card is for ("Para"); an unknown id (function just deleted) shows nothing.
+  const functions = useTeamFunctions()
+  const fnRow = card.function_id ? functions.data?.find((f) => f.id === card.function_id) : undefined
+  const fn = fnRow ? { name: fnRow.name, area: areas.data?.find((a) => a.id === fnRow.area_id) ?? null } : undefined
   const coverAttachment = card.attachments.find((a) => a.id === card.cover_attachment_id)
 
   const saveTitle = () => {
@@ -246,7 +253,7 @@ function CardBody({
 
         <div className={`mt-6 grid gap-8 ${canEdit ? 'md:grid-cols-[1fr_180px]' : ''}`}>
           <div className="min-w-0 space-y-7">
-            {cardMembers.length || cardLabels.length || release || area || card.due_at || card.start_at ? (
+            {cardMembers.length || cardLabels.length || release || area || fn || card.due_at || card.start_at ? (
               <div className="flex flex-wrap gap-x-6 gap-y-4 pl-8">
                 {cardMembers.length ? (
                   <Meta title={t.card.members}>
@@ -310,6 +317,27 @@ function CardBody({
                     )}
                   </Meta>
                 ) : null}
+                {fn ? (
+                  <Meta title={t.teamsFor.label}>
+                    {canEdit ? (
+                      <FunctionPicker
+                        card={card}
+                        trigger={
+                          <button
+                            type="button"
+                            title={t.teamsFor.change}
+                            aria-label={`${t.teamsFor.change}: ${t.teamsFor.title(fn.name)}`}
+                            className="block max-w-56 rounded-full transition-[filter] duration-(--dur-fast) hover:brightness-95 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                          >
+                            <FunctionChip fn={fn} size="md" />
+                          </button>
+                        }
+                      />
+                    ) : (
+                      <FunctionChip fn={fn} size="md" />
+                    )}
+                  </Meta>
+                ) : null}
                 {card.start_at ? <Meta title={t.card.start}>
                     <span className="inline-flex h-8 items-center rounded-lg bg-hover px-2.5 text-sm">{formatShortDate(card.start_at)}</span>
                   </Meta> : null}
@@ -369,6 +397,9 @@ function CardBody({
               ) : null}
               {areas.data?.length ? (
                 <AreaPicker card={card} trigger={<SideButton icon={<Shapes size={15} />}>{t.teamsCard.label}</SideButton>} />
+              ) : null}
+              {functions.data?.length ? (
+                <FunctionPicker card={card} trigger={<SideButton icon={<Briefcase size={15} />}>{t.teamsFor.label}</SideButton>} />
               ) : null}
               <Pop
                 title={t.card.newChecklist}

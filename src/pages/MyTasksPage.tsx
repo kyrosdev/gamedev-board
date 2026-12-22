@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Check, CheckSquare, ChevronDown, ChevronRight, Circle, CircleCheck, Clock, Kanban, ListTodo, Maximize2, X } from 'lucide-react'
-import { MY_TASKS_DONE_DAYS, useMyTasks, useMyTasksLive, useSetMyTaskDueDone } from '../api/releases'
-import { useAreas } from '../api/teams'
+import { AlertTriangle, Check, CheckSquare, ChevronDown, ChevronRight, Circle, CircleCheck, Clock, Kanban, ListTodo, Maximize2, UserPlus, X } from 'lucide-react'
+import { MY_TASKS_DONE_DAYS, useFunctionTasks, useMyTasks, useMyTasksLive, useSetMyTaskDueDone } from '../api/releases'
+import { useAreas, useTeamIndex, type TeamFunctionWithArea } from '../api/teams'
 import { useMyWorkspaces } from '../api/workspaces'
 import { requestCompleteCard } from '../card/completeCard'
 import { AreaChip } from '../components/teams/AreaChip'
+import { FunctionChip } from '../components/teams/FunctionChip'
+import { TakeCardButton } from '../components/teams/tasks/TakeCardButton'
+import { useTakeTask } from '../components/teams/tasks/useTakeTask'
 import { ContextMenu, Menu, MenuItem, MenuLabel, MenuSeparator } from '../components/ui/Menu'
 import { ReleaseChip } from '../board/CardTile'
 import { Button } from '../components/ui/Button'
@@ -64,23 +67,29 @@ interface ReleaseOption {
 export function MyTasksPage() {
   const t = useT()
   const tasks = useMyTasks()
+  // "Para a sua função": open cards for my functions that nobody took yet (no data without functions).
+  const fnTasks = useFunctionTasks()
   useMyTasksLive()
   const workspaces = useMyWorkspaces()
   const areasQuery = useAreas()
+  const { functionById } = useTeamIndex()
   const areaList = areasQuery.data ?? []
   const now = useNow()
   const [params, setParams] = useSearchParams()
 
   const all = tasks.data?.cards ?? []
-  const labels = new Map((tasks.data?.labels ?? []).map((l) => [l.id, l]))
+  const fnAll = fnTasks.data?.cards ?? []
+  const labels = new Map([...(tasks.data?.labels ?? []), ...(fnTasks.data?.labels ?? [])].map((l) => [l.id, l]))
   const areas = new Map(areaList.map((a) => [a.id, a]))
 
   // Filters live in the URL (?ws=<id>&r=<update token>&area=<id|none>), so a reload keeps them.
   const wsParam = params.get('ws')
   const wsFilter = wsParam && (workspaces.data ?? []).some((w) => w.id === wsParam) ? wsParam : null
   const inWs = wsFilter ? all.filter((c) => c.board.workspace_id === wsFilter) : all
+  const fnInWs = wsFilter ? fnAll.filter((c) => c.board.workspace_id === wsFilter) : fnAll
 
-  const releaseOptions = collectReleases(inWs)
+  // The section's cards also offer their updates in the filter.
+  const releaseOptions = collectReleases([...inWs, ...fnInWs])
   const releaseFilter: ReleaseFocus = tasks.data
     ? resolveReleaseFocus(decodeFocusToken(params.get('r')) ?? 'all', releaseOptions)
     : 'all'
@@ -89,9 +98,10 @@ export function MyTasksPage() {
   const areaParam = params.get('area')
   const areaFilter =
     areaParam === 'none' || (areaParam && (areasQuery.isPending ? UUID.test(areaParam) : areas.has(areaParam))) ? areaParam : null
-  const visible = inWs.filter(
-    (c) => matchesReleaseFocus(c.release_id, releaseFilter) && (!areaFilter || (c.area_id ?? 'none') === areaFilter),
-  )
+  const matches = (c: MyTask) =>
+    matchesReleaseFocus(c.release_id, releaseFilter) && (!areaFilter || (c.area_id ?? 'none') === areaFilter)
+  const visible = inWs.filter(matches)
+  const fnVisible = fnInWs.filter(matches)
   const filtered = !!wsFilter || releaseFilter !== 'all' || !!areaFilter
 
   const setFilter = (ws: string | null, r: ReleaseFocus, area: string | null = areaFilter) => {
@@ -110,8 +120,10 @@ export function MyTasksPage() {
   const openTotal = all.filter((c) => !isCardDone(c, c.list)).length
   const openVisible = visible.filter((c) => !isCardDone(c, c.list)).length
   // Workspace names only help when the cards come from more than one.
-  const showWorkspace = new Set(all.map((c) => c.board.workspace_id)).size > 1
+  const showWorkspace = new Set([...all, ...fnAll].map((c) => c.board.workspace_id)).size > 1
   const multiWs = (workspaces.data?.length ?? 0) > 1
+  // Filters also make sense with only cards for my functions.
+  const hasCards = all.length > 0 || fnAll.length > 0
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -120,7 +132,7 @@ export function MyTasksPage() {
           <h1 className="text-lg font-medium">{t.myTasks.title}</h1>
           {tasks.data && all.length ? <p className="mt-0.5 text-sm text-muted">{t.myTasks.openCount(filtered ? openVisible : openTotal)}</p> : null}
         </div>
-        {tasks.data && all.length ? (
+        {tasks.data && hasCards ? (
           <div className="flex flex-wrap items-center gap-2">
             {multiWs ? (
               <Menu
@@ -232,33 +244,64 @@ export function MyTasksPage() {
         </div>
       ) : tasks.isError ? (
         <ErrorState error={tasks.error} onRetry={() => tasks.refetch()} />
-      ) : all.length === 0 ? (
-        <EmptyState icon={<ListTodo size={32} />} title={t.myTasks.emptyTitle}>
-          {t.myTasks.emptyBody}
-        </EmptyState>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={<ListTodo size={32} />}
-          title={t.myTasks.filteredTitle}
-          action={<Button onClick={() => setFilter(null, 'all', null)}>{t.myTasks.clearFilters}</Button>}
-        >
-          {areaList.length ? t.teamsTasks.filteredBody : t.myTasks.filteredBody}
-        </EmptyState>
       ) : (
         <div className="space-y-8">
-          {openVisible === 0 ? (
+          {fnTasks.isError && !fnTasks.data ? (
+            // Small on purpose: my own tasks below still loaded.
             <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-3">
-              <CircleCheck size={20} className="shrink-0 text-success" />
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{t.myTasks.allClearTitle}</p>
-                <p className="text-sm text-muted">{t.myTasks.allClearBody}</p>
-              </div>
+              <AlertTriangle size={20} className="shrink-0 text-danger" />
+              <p className="min-w-0 flex-1 text-sm">
+                <span className="font-medium">{t.teamsFor.sectionTitle}</span>
+                <span className="text-muted">: {t.states.loadFailed}</span>
+              </p>
+              <Button size="sm" onClick={() => fnTasks.refetch()}>
+                {t.common.retry}
+              </Button>
             </div>
           ) : null}
-          {GROUP_ORDER.map((id) =>
-            groups[id].length ? (
-              <TaskGroup key={id} id={id} cards={groups[id]} labels={labels} areas={areas} now={now} showWorkspace={showWorkspace} />
-            ) : null,
+          {fnVisible.length ? (
+            <FunctionTaskGroup
+              cards={fnVisible}
+              labels={labels}
+              areas={areas}
+              functions={functionById}
+              now={now}
+              showWorkspace={showWorkspace}
+            />
+          ) : null}
+          {!hasCards ? (
+            <EmptyState icon={<ListTodo size={32} />} title={t.myTasks.emptyTitle}>
+              {t.myTasks.emptyBody}
+            </EmptyState>
+          ) : visible.length === 0 ? (
+            // The section above already shows what the filters keep (also when
+            // only cards for my functions exist). Nothing left: offer to clear.
+            fnVisible.length ? null : (
+              <EmptyState
+                icon={<ListTodo size={32} />}
+                title={t.myTasks.filteredTitle}
+                action={<Button onClick={() => setFilter(null, 'all', null)}>{t.myTasks.clearFilters}</Button>}
+              >
+                {areaList.length ? t.teamsTasks.filteredBody : t.myTasks.filteredBody}
+              </EmptyState>
+            )
+          ) : (
+            <>
+              {openVisible === 0 ? (
+                <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-3">
+                  <CircleCheck size={20} className="shrink-0 text-success" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{t.myTasks.allClearTitle}</p>
+                    <p className="text-sm text-muted">{t.myTasks.allClearBody}</p>
+                  </div>
+                </div>
+              ) : null}
+              {GROUP_ORDER.map((id) =>
+                groups[id].length ? (
+                  <TaskGroup key={id} id={id} cards={groups[id]} labels={labels} areas={areas} now={now} showWorkspace={showWorkspace} />
+                ) : null,
+              )}
+            </>
           )}
         </div>
       )}
@@ -364,6 +407,56 @@ function TaskGroup({
   )
 }
 
+/**
+ * "Para a sua função": open cards meant for one of my functions that nobody
+ * took yet. Same header and rows as the groups, plus "Pegar tarefa"; a taken
+ * card leaves here and lands in its due group after the refetch.
+ */
+function FunctionTaskGroup({
+  cards,
+  labels,
+  areas,
+  functions,
+  now,
+  showWorkspace,
+}: {
+  cards: MyTask[]
+  labels: Map<string, Label>
+  areas: Map<string, Area>
+  functions: Map<string, TeamFunctionWithArea>
+  now: number
+  showWorkspace: boolean
+}) {
+  const t = useT().teamsFor
+  const ref = useRef<HTMLUListElement>(null)
+  useFlip(ref, 'data-task-id', cards.map((c) => c.id).join(','))
+  return (
+    <section aria-labelledby="tasks-function" aria-describedby="tasks-function-hint">
+      <h2 id="tasks-function" className="mb-2 flex items-center gap-2 px-1 text-sm font-medium">
+        <span className="shrink-0 text-fg">{t.sectionTitle}</span>
+        <span className="font-mono text-xs text-faint tabular-nums">{cards.length}</span>
+        <span id="tasks-function-hint" className="ml-1 hidden min-w-0 truncate text-xs font-normal text-faint sm:block">
+          {t.sectionHint}
+        </span>
+      </h2>
+      <ul ref={ref} className="space-y-1.5">
+        {cards.map((card) => (
+          <TaskRow
+            key={card.id}
+            card={card}
+            labels={labels}
+            areas={areas}
+            now={now}
+            showWorkspace={showWorkspace}
+            forFunction
+            fn={card.function_id ? functions.get(card.function_id) : undefined}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // Same quiet due chips as CardTile.
 const dueTone: Record<DueState, { chip: string; icon: string }> = {
   overdue: { chip: 'bg-danger-soft px-1.5 text-fg', icon: 'text-danger' },
@@ -378,15 +471,22 @@ function TaskRow({
   areas,
   now,
   showWorkspace,
+  forFunction = false,
+  fn,
 }: {
   card: MyTask
   labels: Map<string, Label>
   areas: Map<string, Area>
   now: number
   showWorkspace: boolean
+  /** Row of "Para a sua função": no done toggle, "Pegar tarefa" instead. */
+  forFunction?: boolean
+  /** The function the card is for (shown as its chip). */
+  fn?: TeamFunctionWithArea
 }) {
   const t = useT()
-  const area = card.area_id ? areas.get(card.area_id) : undefined
+  // Same rule as the card tile: the function chip already says the area.
+  const area = card.area_id && card.area_id !== fn?.area_id ? areas.get(card.area_id) : undefined
   // Viewers of the card's workspace see the row read-only (no toggle, no Concluir).
   const canEdit = useCanEdit(card.board.workspace_id)
   const done = isCardDone(card, card.list)
@@ -410,12 +510,13 @@ function TaskRow({
   ) : null
 
   return (
-    <ContextMenu menu={<TaskRowItems card={card} canEdit={canEdit} />}>
+    <ContextMenu menu={<TaskRowItems card={card} canEdit={canEdit} forFunction={forFunction} />}>
       <li
         data-task-id={card.id}
         className="group relative flex items-start gap-3 rounded-lg bg-tile px-3 py-2.5 shadow-tile transition-[background-color] duration-(--dur-fast) hover:bg-tile-hover"
       >
-        <DoneToggle card={card} canEdit={canEdit} />
+        {/* Nobody's card yet: nothing to mark done, keep the column aligned. */}
+        {forFunction ? <span className="h-5 w-5 shrink-0" aria-hidden /> : <DoneToggle card={card} canEdit={canEdit} />}
         <div className="min-w-0 flex-1">
           {/* The link covers the whole row; the toggle sits above it. */}
           <Link
@@ -437,6 +538,7 @@ function TaskRow({
               <span className="truncate">{card.list.name}</span>
             </span>
             {when ? <span className="sm:hidden">{when}</span> : null}
+            {fn ? <FunctionChip fn={fn} /> : null}
             {area ? <AreaChip area={area} /> : null}
             {release ? (
               // Same chip as on the board and in the card modal; the tooltip adds the status.
@@ -479,7 +581,14 @@ function TaskRow({
           </div>
         </div>
         {/* Phones show it in the meta line instead, so the title keeps the width. */}
-        <div className="hidden shrink-0 items-center pt-px text-xs text-muted sm:flex">{when}</div>
+        {forFunction ? (
+          <div className="flex shrink-0 items-center gap-3 self-center text-xs text-muted">
+            {when ? <span className="hidden sm:flex">{when}</span> : null}
+            {canEdit ? <TakeCardButton card={card} /> : null}
+          </div>
+        ) : (
+          <div className="hidden shrink-0 items-center pt-px text-xs text-muted sm:flex">{when}</div>
+        )}
       </li>
     </ContextMenu>
   )
@@ -489,13 +598,15 @@ function TaskRow({
  * Right-click menu of a task row. Editors also get "Concluir" (pending cards,
  * moves it to the done list) and mark done (follows the row checkbox rule).
  */
-function TaskRowItems({ card, canEdit }: { card: MyTask; canEdit: boolean }) {
+function TaskRowItems({ card, canEdit, forFunction }: { card: MyTask; canEdit: boolean; forFunction: boolean }) {
   const t = useT()
   const navigate = useNavigate()
   const setDone = useSetMyTaskDueDone()
-  const canComplete = canEdit && !isCardDone(card, card.list)
+  const { take } = useTakeTask()
+  // "Para a sua função" rows: take it first; done and Concluir belong to whoever takes it.
+  const canComplete = canEdit && !forFunction && !isCardDone(card, card.list)
   // Same rule as DoneToggle: only cards with a due date that are not done by their list.
-  const canToggle = canEdit && !card.list.is_done && !!card.due_at
+  const canToggle = canEdit && !forFunction && !card.list.is_done && !!card.due_at
   return (
     <>
       <MenuItem icon={<Maximize2 size={16} />} onSelect={() => navigate(`/b/${card.board_id}/c/${card.id}`)}>
@@ -504,6 +615,14 @@ function TaskRowItems({ card, canEdit }: { card: MyTask; canEdit: boolean }) {
       <MenuItem icon={<Kanban size={16} />} onSelect={() => navigate(`/b/${card.board_id}`)}>
         {t.ctxNav.openBoard}
       </MenuItem>
+      {forFunction && canEdit ? (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={<UserPlus size={16} />} onSelect={() => take(card)}>
+            {t.teamsFor.take}
+          </MenuItem>
+        </>
+      ) : null}
       {canComplete || canToggle ? <MenuSeparator /> : null}
       {canComplete ? (
         <MenuItem

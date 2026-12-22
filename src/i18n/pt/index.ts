@@ -15,6 +15,7 @@ import { teamsNs } from './teams'
 import { teamsAdminNs } from './teamsAdmin'
 import { teamsCardNs } from './teamsCard'
 import { teamsTasksNs } from './teamsTasks'
+import { teamsForNs } from './teamsFor'
 
 export const pt = {
   ...core,
@@ -34,4 +35,5 @@ export const pt = {
   ...teamsAdminNs,
   ...teamsCardNs,
   ...teamsTasksNs,
+  ...teamsForNs,
 }

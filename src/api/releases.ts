@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { mutationOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { sb, unwrap } from '../lib/supabase'
 import { qk } from '../lib/keys'
@@ -8,6 +9,7 @@ import { tr } from '../i18n'
 import { isCardDone } from '../lib/done'
 import { CARD_SELECT, patchCardCaches, toBoardCard, type CardQueryRow } from './board'
 import { useMyWorkspaces } from './workspaces'
+import { useProfileFunctions } from './teams'
 import type { Label, List, MyTask, Release, ReleaseCard, ReleaseStatus } from '../lib/types'
 
 // Game updates (releases), done lists, the update page and My tasks.
@@ -255,18 +257,55 @@ export const MY_TASKS_DONE_DAYS = 7
 
 // My tasks -------------------------------------------------------------------------
 
-const MY_TASK_SELECT =
+/** A card of My tasks with its board, list and update (no member filter). */
+const TASK_SELECT =
   CARD_SELECT +
-  ', mine:card_members!inner(user_id)' +
   ', board:boards!inner(id, name, workspace_id, archived_at, workspace:workspaces(id, name))' +
   ', list:lists!inner(id, name, is_done, archived_at)' +
   ', release:releases(id, name, version, color, status)'
 
+const MY_TASK_SELECT = TASK_SELECT + ', mine:card_members!inner(user_id)'
+
 interface MyTaskRow extends CardQueryRow {
-  mine: unknown
+  mine?: unknown
   board: MyTask['board'] & { archived_at: string | null }
   list: MyTask['list'] & { archived_at: string | null }
   release: MyTask['release']
+}
+
+/** Rows of open lists of open boards, as MyTask, sorted by due date (none last), then title. */
+function toMyTasks(rows: MyTaskRow[]): MyTask[] {
+  return (
+    rows
+      // Defensive: the mock server and old caches do not filter embeds.
+      .filter((r) => r.board && r.list && !r.board.archived_at && !r.list.archived_at)
+      .map((r) => {
+        const card: MyTask & { mine?: unknown } = {
+          ...toBoardCard(r),
+          board: { id: r.board.id, name: r.board.name, workspace_id: r.board.workspace_id, workspace: r.board.workspace ?? null },
+          list: { id: r.list.id, name: r.list.name, is_done: r.list.is_done },
+          release: r.release ?? null,
+        }
+        delete card.mine
+        return card
+      })
+      .sort((a, b) => {
+        if (a.due_at !== b.due_at) {
+          if (!a.due_at) return 1
+          if (!b.due_at) return -1
+          return a.due_at < b.due_at ? -1 : 1
+        }
+        return a.title.localeCompare(b.title)
+      })
+  )
+}
+
+/** Labels of every board the cards are on (label ids are per board). */
+async function labelsOf(cards: MyTask[]): Promise<Label[]> {
+  const boardIds = [...new Set(cards.map((c) => c.board_id))]
+  return boardIds.length
+    ? (unwrap(await sb().from('labels').select('*').in('board_id', boardIds).order('created_at')) as Label[])
+    : []
 }
 
 export interface MyTasksData {
@@ -300,41 +339,102 @@ export function useMyTasks() {
           .order('due_at', { ascending: true, nullsFirst: false })
           .order('id'),
       ) as unknown as MyTaskRow[]
-      const cards: MyTask[] = rows
-        .filter((r) => r.board && r.list && !r.board.archived_at && !r.list.archived_at)
-        .map((r) => {
-          const card: MyTask & { mine?: unknown } = {
-            ...toBoardCard(r),
-            board: { id: r.board.id, name: r.board.name, workspace_id: r.board.workspace_id, workspace: r.board.workspace ?? null },
-            list: { id: r.list.id, name: r.list.name, is_done: r.list.is_done },
-            release: r.release ?? null,
-          }
-          delete card.mine
-          return card
-        })
-        .sort((a, b) => {
-          if (a.due_at !== b.due_at) {
-            if (!a.due_at) return 1
-            if (!b.due_at) return -1
-            return a.due_at < b.due_at ? -1 : 1
-          }
-          return a.title.localeCompare(b.title)
-        })
-      const boardIds = [...new Set(cards.map((c) => c.board_id))]
-      const labels = boardIds.length
-        ? (unwrap(await sb().from('labels').select('*').in('board_id', boardIds).order('created_at')) as Label[])
-        : []
-      return { cards, labels }
+      const cards = toMyTasks(rows)
+      return { cards, labels: await labelsOf(cards) }
     },
   })
 }
 
-/** Live for My tasks: my cards (tasks:<me>) plus boards and updates of my workspaces. */
+// "Para a sua função" ---------------------------------------------------------------
+
+const NO_IDS: string[] = []
+
+/** Ids of my team functions (stable empty array while loading or when none). */
+export function useMyFunctionIds(): string[] {
+  const { userId } = useAuth()
+  const links = useProfileFunctions()
+  return useMemo(() => {
+    if (!userId || !links.data) return NO_IDS
+    const ids = links.data.filter((l) => l.user_id === userId).map((l) => l.function_id)
+    return ids.length ? ids.sort() : NO_IDS
+  }, [userId, links.data])
+}
+
+/**
+ * Open cards meant for one of my functions (cards.function_id) that nobody
+ * has taken yet (no card members), in open lists of open boards of my
+ * workspaces (RLS), not done. Same row shape and order as useMyTasks.
+ * Disabled (no data) when I have no functions.
+ */
+export function useFunctionTasks() {
+  const ids = useMyFunctionIds()
+  return useQuery({
+    queryKey: [...qk.functionTasks, ids.join(',')],
+    enabled: ids.length > 0,
+    queryFn: async (): Promise<MyTasksData> => {
+      const rows = unwrap(
+        await sb()
+          .from('cards')
+          .select(TASK_SELECT)
+          .in('function_id', ids)
+          .is('archived_at', null)
+          .is('done_at', null)
+          .is('board.archived_at', null)
+          .is('list.archived_at', null)
+          .order('due_at', { ascending: true, nullsFirst: false })
+          .order('id'),
+      ) as unknown as MyTaskRow[]
+      // Nobody on it yet. Small set (open cards of my functions), filtered here.
+      const cards = toMyTasks(rows).filter((c) => c.member_ids.length === 0 && !c.done_at)
+      return { cards, labels: await labelsOf(cards) }
+    },
+  })
+}
+
+/**
+ * Takes a card from "Para a sua função": adds me as a card member. Viewers are
+ * refused by RLS (the error is toasted). Already a member counts as success.
+ * The card leaves the section at once and shows in my tasks after the refetch.
+ * Toast the success in the screen: t.teamsFor.taken(card.title).
+ */
+export function useTakeCard() {
+  const qc = useQueryClient()
+  const { userId } = useAuth()
+  return useMutation({
+    mutationFn: async (card: MyTask) => {
+      const { error } = await sb().from('card_members').insert({ card_id: card.id, user_id: userId! })
+      if (error && (error as { code?: string }).code !== '23505') throw error
+    },
+    onMutate: async (card) => {
+      await qc.cancelQueries({ queryKey: qk.functionTasks })
+      const saved = qc.getQueriesData<MyTasksData>({ queryKey: qk.functionTasks })
+      qc.setQueriesData<MyTasksData>({ queryKey: qk.functionTasks }, (cur) =>
+        cur ? { ...cur, cards: cur.cards.filter((c) => c.id !== card.id) } : cur,
+      )
+      return () => saved.forEach(([key, data]) => qc.setQueryData(key, data))
+    },
+    onError: (_e, _v, rollback) => rollback?.(),
+    onSettled: (_d, _e, card) => {
+      // qk.myTasks is the prefix of qk.functionTasks: both refetch.
+      qc.invalidateQueries({ queryKey: qk.myTasks })
+      qc.invalidateQueries({ queryKey: qk.board(card.board_id) })
+      if (card.release_id) qc.invalidateQueries({ queryKey: qk.release(card.release_id) })
+    },
+  })
+}
+
+/**
+ * Live for My tasks: my cards and the untaken cards meant for one of my
+ * functions (tasks:<me>), plus boards, updates and function assignments of my
+ * workspaces (workspace:<ws>). qk.myTasks is the prefix of qk.functionTasks,
+ * so this refreshes "Para a sua função" too.
+ */
 export function useMyTasksLive(): void {
   const { userId } = useAuth()
   const workspaces = useMyWorkspaces()
   const topics = userId ? [`tasks:${userId}`, ...(workspaces.data ?? []).map((w) => `workspace:${w.id}`)] : []
-  useLiveTopics(topics, [qk.myTasks])
+  // profileFunctions: a function given to me (profiles event) changes the section.
+  useLiveTopics(topics, [qk.myTasks, qk.profileFunctions])
 }
 
 /** Marks the due date of one of my cards done (or not), from My tasks. */
