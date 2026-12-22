@@ -42,4 +42,8 @@ export const qk = {
   areas: ['teams', 'areas'] as const,
   teamFunctions: ['teams', 'functions'] as const,
   profileFunctions: ['teams', 'profile-functions'] as const,
+  // My inbox. Invalidate ['notifications'] to refresh the list and the count.
+  notifications: ['notifications'] as const,
+  notificationList: ['notifications', 'list'] as const,
+  notificationUnread: ['notifications', 'unread'] as const,
 }

@@ -217,6 +217,24 @@ export interface ReleaseCard extends BoardCard {
   list: Pick<List, 'id' | 'name' | 'position' | 'is_done'>
 }
 
+export type NotificationType = 'mention' | 'comment' | 'assigned' | 'function_task' | 'due_soon' | 'overdue'
+
+/** One row of my inbox (docs/notificacoes-spec.md), with what the bell panel shows. */
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  card_id: string
+  read_at: string | null
+  created_at: string
+  /** The deadline that caused a due_soon or overdue notification. */
+  due_at: string | null
+  /** Null for the deadline job and for deleted profiles. */
+  actor: Pick<PersonRef, 'id' | 'display_name' | 'avatar_color' | 'avatar_path'> | null
+  card: Pick<CardRow, 'id' | 'title' | 'board_id'> & { board: Pick<Board, 'name'> | null }
+  comment: Pick<Comment, 'body'> | null
+  fn: Pick<TeamFunction, 'name'> | null
+}
+
 /** A card in My tasks (any workspace). `release` is null for backlog cards. */
 export interface MyTask extends BoardCard {
   board: Pick<Board, 'id' | 'name' | 'workspace_id'> & { workspace: Pick<Workspace, 'id' | 'name'> | null }

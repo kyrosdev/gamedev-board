@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { MessageSquare } from 'lucide-react'
 import { useActivity } from '../api/board'
 import { useCommentMutations } from '../api/card'
@@ -11,6 +11,7 @@ import { useT } from '../i18n'
 import { formatDateTime, formatRelative } from '../lib/dates'
 import type { Activity, CardDetail, Comment, PersonRef } from '../lib/types'
 import { activityText } from '../board/activityText'
+import { MentionText, MentionTextarea } from '../components/notifications/Mentions'
 
 type Entry = { kind: 'comment'; at: string; c: Comment } | { kind: 'activity'; at: string; a: Activity }
 
@@ -22,6 +23,9 @@ export function Comments({ card, people }: { card: CardDetail; people: Map<strin
   const [focused, setFocused] = useState(false)
   const { addComment, editComment, deleteComment } = useCommentMutations(card.board_id, card.id)
   const activity = useActivity(card.board_id, card.id, showDetails)
+  // @mentions: the workspace members (same map as the avatars), without me.
+  const mentionable = useMemo(() => [...people.values()].filter((p) => p.id !== userId), [people, userId])
+  const usernames = useMemo(() => new Set([...people.values()].map((p) => p.username)), [people])
 
   const entries: Entry[] = [
     ...card.comments.map((c) => ({ kind: 'comment' as const, at: c.created_at, c })),
@@ -48,15 +52,16 @@ export function Comments({ card, people }: { card: CardDetail; people: Map<strin
       <div className="flex gap-2.5">
         <Avatar name={profile?.display_name} color={profile?.avatar_color} path={profile?.avatar_path} size={30} />
         <div className="flex-1">
-          <textarea
+          <MentionTextarea
             rows={focused || draft ? 3 : 1}
             className={textareaClass}
             placeholder={t.comments.placeholder}
             value={draft}
             maxLength={5000}
+            people={mentionable}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onChange={(e) => setDraft(e.target.value)}
+            onValueChange={setDraft}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit()
             }}
@@ -76,6 +81,8 @@ export function Comments({ card, people }: { card: CardDetail; people: Map<strin
               c={e.c}
               author={e.c.user_id ? people.get(e.c.user_id) : undefined}
               mine={e.c.user_id === userId}
+              mentionable={mentionable}
+              usernames={usernames}
               onEdit={(body) => editComment.mutate({ id: e.c.id, body })}
               onDelete={() => deleteComment.mutate(e.c.id)}
             />
@@ -101,12 +108,16 @@ function CommentRow({
   c,
   author,
   mine,
+  mentionable,
+  usernames,
   onEdit,
   onDelete,
 }: {
   c: Comment
   author: PersonRef | undefined
   mine: boolean
+  mentionable: PersonRef[]
+  usernames: Set<string>
   onEdit: (body: string) => void
   onDelete: () => void
 }) {
@@ -126,7 +137,7 @@ function CommentRow({
         </p>
         {editing ? (
           <div className="mt-1">
-            <textarea autoFocus rows={3} className={textareaClass} value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} />
+            <MentionTextarea autoFocus rows={3} className={textareaClass} value={body} maxLength={5000} people={mentionable} onValueChange={setBody} />
             <div className="mt-2 flex gap-2">
               <Button
                 size="sm"
@@ -153,7 +164,9 @@ function CommentRow({
           </div>
         ) : (
           <>
-            <p className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm whitespace-pre-wrap break-words">{c.body}</p>
+            <p className="mt-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm whitespace-pre-wrap break-words">
+              <MentionText body={c.body} usernames={usernames} />
+            </p>
             {mine ? (
               <div className="mt-1 flex gap-3 text-xs text-muted">
                 <button

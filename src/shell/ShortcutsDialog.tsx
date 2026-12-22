@@ -13,6 +13,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
     [['u'], f.shortcutFocus],
     [['q'], f.shortcutMine],
     [['g', 'm'], f.shortcutMyTasks],
+    [['g', 'i'], all.notifications.shortcut],
     [['Esc'], t.escape],
     [['Enter'], t.enter],
     [['Ctrl + Enter'], t.ctrlEnter],

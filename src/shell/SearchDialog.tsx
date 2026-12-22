@@ -5,6 +5,7 @@ import { Dialog } from 'radix-ui'
 import { CreditCard, Kanban, Search } from 'lucide-react'
 import { sb, unwrap } from '../lib/supabase'
 import { backgroundStyle } from '../lib/backgrounds'
+import { keepOpenOnToast } from '../lib/toasts'
 import { useT } from '../i18n'
 
 interface Result {
@@ -87,6 +88,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
+          onInteractOutside={keepOpenOnToast}
           className="anim-modal fixed top-[10vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-line bg-surface shadow-pop outline-none"
         >
           <Dialog.Title className="sr-only">{t.title}</Dialog.Title>

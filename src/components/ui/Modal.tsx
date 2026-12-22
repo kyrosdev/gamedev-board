@@ -2,6 +2,7 @@ import { Dialog } from 'radix-ui'
 import { X } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import { useT } from '../../i18n'
+import { keepOpenOnToast } from '../../lib/toasts'
 
 interface ModalProps {
   open: boolean
@@ -21,6 +22,7 @@ export function Modal({ open, onOpenChange, title, description, children, classN
       <Dialog.Portal>
         <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
+          onInteractOutside={keepOpenOnToast}
           onOpenAutoFocus={
             initialFocus
               ? (e) => {

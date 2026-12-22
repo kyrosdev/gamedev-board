@@ -52,7 +52,8 @@ export function App() {
           </AuthProvider>
         </HashRouter>
       </Tooltip.Provider>
-      <Toaster theme={theme} position="bottom-right" closeButton toastOptions={{ className: 'text-sm' }} />
+      {/* A modal sets pointer-events: none on body; toasts stay clickable (see keepOpenOnToast). */}
+      <Toaster theme={theme} position="bottom-right" closeButton style={{ pointerEvents: 'auto' }} toastOptions={{ className: 'text-sm' }} />
     </QueryClientProvider>
   )
 }

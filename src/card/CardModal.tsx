@@ -39,6 +39,7 @@ import { useT } from '../i18n'
 import { formatDateTime, formatShortDate } from '../lib/dates'
 import { doneDueState, isCardDone } from '../lib/done'
 import { labelCss, labelInkFor } from '../lib/palette'
+import { keepOpenOnToast } from '../lib/toasts'
 import type { CardDetail, Label, List, PersonRef, WorkspaceMember } from '../lib/types'
 import { Attachments, type AttachmentsHandle } from './Attachments'
 import { Checklists, NewChecklistForm } from './Checklists'
@@ -86,6 +87,8 @@ export function CardModal(props: CardModalProps) {
         <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
+          // A toast's "Abrir" swaps the card route; it must not close the modal first.
+          onInteractOutside={keepOpenOnToast}
           onCloseAutoFocus={(e) => {
             if (!closing.current) return
             // The card was opened by a route, not a trigger: send focus back to its tile.

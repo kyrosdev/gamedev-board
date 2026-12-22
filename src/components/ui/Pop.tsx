@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { Dialog, Popover } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useT } from '../../i18n'
+import { keepOpenOnToast } from '../../lib/toasts'
 
 interface PopProps {
   trigger: ReactNode
@@ -53,6 +54,7 @@ export function Pop({ trigger, title, children, open, onOpenChange, align = 'sta
           <Dialog.Overlay className="anim-fade fixed inset-0 z-50 bg-scrim" />
           <Dialog.Content
             aria-describedby={undefined}
+            onInteractOutside={keepOpenOnToast}
             className="anim-sheet fixed inset-x-0 bottom-0 z-50 max-h-[90vh] overflow-y-auto rounded-t-xl border-t border-line bg-surface p-3 pb-6 shadow-pop outline-none"
           >
             <div className="mb-2 flex items-center justify-between">

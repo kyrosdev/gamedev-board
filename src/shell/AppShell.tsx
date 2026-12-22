@@ -41,6 +41,7 @@ import { SearchDialog } from './SearchDialog'
 import { useLiveTopic, useLiveTopics } from '../hooks/useLiveTopic'
 import { qk } from '../lib/keys'
 import { ShortcutsDialog } from './ShortcutsDialog'
+import { NotificationBell } from '../components/notifications/NotificationBell'
 
 const SIDEBAR_KEY = 'sidebar-collapsed'
 
@@ -75,6 +76,7 @@ export function AppShell() {
   const [theme, toggleTheme] = useTheme()
   const [searchOpen, setSearchOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [inboxOpen, setInboxOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => readJson(SIDEBAR_KEY, false))
   // The mobile drawer belongs to the page it was opened on, so navigating closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null)
@@ -94,7 +96,7 @@ export function AppShell() {
   )
 
   useHotkeys({ '/': () => setSearchOpen(true), '?': () => setHelpOpen(true) })
-  useKeySequence({ 'g m': () => navigate('/me') })
+  useKeySequence({ 'g m': () => navigate('/me'), 'g i': () => setInboxOpen(true) })
 
   const drawer = drawerPath === location.pathname
   const setDrawer = (open: boolean) => setDrawerPath(open ? location.pathname : null)
@@ -129,6 +131,7 @@ export function AppShell() {
           <kbd className="ml-auto hidden rounded border border-line px-1.5 font-mono text-xs sm:inline">/</kbd>
         </button>
         <div className="ml-auto flex items-center gap-1">
+          <NotificationBell open={inboxOpen} onOpenChange={setInboxOpen} />
           <IconButton label={theme === 'dark' ? t.shell.themeLight : t.shell.themeDark} onClick={toggleTheme}>
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </IconButton>
