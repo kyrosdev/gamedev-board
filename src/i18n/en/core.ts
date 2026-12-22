@@ -27,6 +27,11 @@ export const core: typeof Pt = {
   },
   states: {
     loadFailed: 'Could not load',
+    crashed: 'Something went wrong on this screen',
+    crashedBody: 'Reload the page. If it keeps happening, tell whoever runs the site.',
+    newVersion: 'The site was updated while this tab was open. Reload to get the new version.',
+    updating: 'Updating to the new version...',
+    reload: 'Reload',
   },
   shell: {
     home: 'Home',

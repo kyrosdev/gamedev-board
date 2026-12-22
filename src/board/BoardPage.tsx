@@ -40,7 +40,8 @@ import { decodeBoardUrlFilter, EMPTY_FILTER, encodeBoardUrlFilter, filterCount, 
 import { ListColumn } from './ListColumn'
 
 // The card modal carries the rich text editor; load it on first open.
-const CardModal = lazy(() => import('../card/CardModal').then((m) => ({ default: m.CardModal })))
+const loadCardModal = () => import('../card/CardModal')
+const CardModal = lazy(() => loadCardModal().then((m) => ({ default: m.CardModal })))
 
 const LABELS_EXPANDED_KEY = 'labels-expanded'
 
@@ -99,6 +100,11 @@ export function BoardPage() {
   // Ids that are not labels of this board, members of the workspace or areas are dropped once they load.
   const known = pruneFilter(filter, labels.data, members.data, areas.data)
   if (known !== filter) setFilter(known)
+  // Fetch the card modal while the board is on screen: a tab left open across a
+  // deploy finds out now (and reloads, lib/chunkReload.ts) instead of on a card click.
+  useEffect(() => {
+    loadCardModal().catch(() => {})
+  }, [])
   useEffect(() => {
     if (wsId && urlFocus) setReleaseFocus(wsId, { focus: urlFocus.focus })
   }, [wsId, urlFocus])

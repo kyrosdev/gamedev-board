@@ -8,6 +8,7 @@ import { useTheme } from './hooks/useTheme'
 import { supabaseConfigured } from './lib/supabase'
 import { toastError } from './lib/errors'
 import { FullPageSpinner } from './components/ui/States'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { AppShell } from './shell/AppShell'
 import { ConfigMissing } from './pages/ConfigMissing'
 import { LoginPage } from './pages/LoginPage'
@@ -47,9 +48,11 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <Tooltip.Provider delayDuration={400}>
         <HashRouter key={lang}>
-          <AuthProvider>
-            <AppRoutes />
-          </AuthProvider>
+          <ErrorBoundary>
+            <AuthProvider>
+              <AppRoutes />
+            </AuthProvider>
+          </ErrorBoundary>
         </HashRouter>
       </Tooltip.Provider>
       {/* A modal sets pointer-events: none on body; toasts stay clickable (see keepOpenOnToast). */}

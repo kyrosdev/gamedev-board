@@ -26,6 +26,7 @@ import { useHotkeys, useKeySequence } from '../hooks/useHotkeys'
 import { useTheme } from '../hooks/useTheme'
 import { sb } from '../lib/supabase'
 import { Avatar } from '../components/ui/Avatar'
+import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { IconButton } from '../components/ui/Button'
 import { LanguageSwitch } from '../components/ui/LanguageSwitch'
 import { MotionSwitch } from '../components/ui/MotionSwitch'
@@ -194,7 +195,10 @@ export function AppShell() {
         <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${onBoard ? '' : '[scrollbar-gutter:stable]'}`}>
           {/* Re-keyed per page (not per card), so opening a card keeps the board. */}
           <div key={pageKey(location.pathname)} className={onBoard ? 'h-full' : 'anim-page min-h-full'}>
-            <Outlet />
+            {/* A crash shows an error in the page area only; the keyed div above remounts it on another page. */}
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
       </div>

@@ -129,7 +129,8 @@ export function CardModal(props: CardModalProps) {
               </EmptyState>
             </>
           ) : (
-            <CardBody card={detail.data} {...props} onClose={close} />
+            // Keyed by card: moving to another card (a dependency link) resets drafts like the description editor.
+            <CardBody key={detail.data.id} card={detail.data} {...props} onClose={close} />
           )}
         </Dialog.Content>
       </Dialog.Portal>
@@ -451,7 +452,12 @@ function CardBody({
                     title={t.card.deleteTitle}
                     description={t.card.deleteText}
                     confirmLabel={t.card.deleteConfirm}
-                    onConfirm={() => del.mutate(card.id, { onSuccess: onClose })}
+                    onConfirm={() => {
+                      // Close at once: the mutation outlives the modal, and waiting for
+                      // it could leave the dialog half closed if the card vanishes first.
+                      del.mutate(card.id)
+                      onClose()
+                    }}
                     trigger={
                       <SideButton icon={<Trash2 size={15} />} danger>
                         {t.card.delete}

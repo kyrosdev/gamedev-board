@@ -26,6 +26,11 @@ export const core = {
   },
   states: {
     loadFailed: 'Não foi possível carregar',
+    crashed: 'Algo deu errado nesta tela',
+    crashedBody: 'Recarregue a página. Se continuar acontecendo, avise quem cuida do site.',
+    newVersion: 'O site foi atualizado enquanto esta aba estava aberta. Recarregue para pegar a versão nova.',
+    updating: 'Atualizando para a versão nova...',
+    reload: 'Recarregar',
   },
   shell: {
     home: 'Início',
