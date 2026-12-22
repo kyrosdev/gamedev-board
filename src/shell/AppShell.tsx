@@ -188,7 +188,7 @@ export function AppShell() {
             ) : null}
           </>
         ) : null}
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <main className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${onBoard ? '' : '[scrollbar-gutter:stable]'}`}>
           {/* Re-keyed per page (not per card), so opening a card keeps the board. */}
           <div key={pageKey(location.pathname)} className={onBoard ? 'h-full' : 'anim-page min-h-full'}>
             <Outlet />

@@ -36,7 +36,7 @@ export function MembersPage() {
   // A person's functions changing also arrives as a profiles change on this topic.
   useLiveTopic(wsId ? `workspace:${wsId}` : null, [qk.workspaces, qk.workspace(wsId), qk.directory(wsId), qk.profileFunctions])
 
-  if (ws.isPending) return <div className="mx-auto max-w-3xl px-4 py-8"><Skeleton className="h-10 w-64" /></div>
+  if (ws.isPending) return <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6"><Skeleton className="h-10 w-64" /></div>
   if (ws.isError) return <ErrorState error={ws.error} onRetry={() => ws.refetch()} />
   if (!ws.data) {
     return (
@@ -55,7 +55,7 @@ export function MembersPage() {
   const list = members.data ?? []
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <WorkspaceHeader ws={ws.data} mine={mine.data?.find((w) => w.id === wsId)} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">
@@ -100,7 +100,7 @@ export function MembersPage() {
                 {canSetRoles && !me && (m.role !== 'owner' || siteAdmin) ? (
                   <select
                     aria-label={t.members.roleOf(m.profiles?.display_name ?? t.members.unknownMember)}
-                    className={`${inputClass} h-8 w-auto py-0`}
+                    className={`${inputClass} h-8 w-auto! py-0`}
                     value={m.role}
                     onChange={(e) => setRole.mutate({ userId: m.user_id, role: e.target.value as Role })}
                   >
@@ -204,7 +204,7 @@ function AddMemberDialog({
     <Modal open={open} onOpenChange={onOpenChange} title={t.members.addTitle} description={t.members.addDescription}>
       <div className="flex gap-2">
         <input className={inputClass} placeholder={t.members.search} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <select aria-label={t.members.role} className={`${inputClass} w-auto`} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <select aria-label={t.members.role} className={`${inputClass} w-auto!`} value={role} onChange={(e) => setRole(e.target.value as Role)}>
           {ROLE_ORDER.filter((r) => r !== 'owner' || allowOwner).map((r) => (
             <option key={r} value={r}>
               {t.roles[r]}

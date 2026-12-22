@@ -36,7 +36,7 @@ export function AdminPage() {
   const close = () => setDialog(null)
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">{ta.title}</h1>
         <span className="text-sm text-muted">{users.data ? ta.accounts(users.data.length) : ''}</span>
@@ -448,7 +448,7 @@ function UserWorkspacesDialog({ user, onClose }: { user: Profile; onClose: () =>
                   <>
                     <select
                       aria-label={ta.roleIn(ws.name)}
-                      className={`${inputClass} h-8 w-auto py-0`}
+                      className={`${inputClass} h-8 w-auto! py-0`}
                       value={role}
                       disabled={rpc.isPending}
                       onChange={(e) => rpc.mutate({ fn: 'set_member_role', ws: ws.id, role: e.target.value as Role })}

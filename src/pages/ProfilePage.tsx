@@ -17,11 +17,14 @@ export function ProfilePage() {
   const { profile } = useAuth()
   if (!profile) return null
   return (
-    <div className="mx-auto max-w-xl space-y-8 px-4 py-8 sm:px-6">
-      <h1 className="text-xl font-semibold">{t.profile.title}</h1>
-      <PhotoCard profile={profile} />
-      <ProfileForm key={profile.id + profile.display_name + profile.avatar_color} profile={profile} />
-      <PasswordForm />
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      {/* Same outer frame as the other pages, so the title does not jump; the form stays narrow. */}
+      <div className="max-w-xl space-y-8">
+        <h1 className="text-xl font-semibold">{t.profile.title}</h1>
+        <PhotoCard profile={profile} />
+        <ProfileForm key={profile.id + profile.display_name + profile.avatar_color} profile={profile} />
+        <PasswordForm />
+      </div>
     </div>
   )
 }
