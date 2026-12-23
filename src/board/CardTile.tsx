@@ -19,7 +19,7 @@ import { formatShortDate, type DueState } from '../lib/dates'
 import { doneDueState, isCardDone } from '../lib/done'
 import { colorName, labelCss, labelInkFor } from '../lib/palette'
 import type { BoardCard, Label, PersonRef, Release } from '../lib/types'
-import { CardMenuItems } from './CardMenu'
+import { CardMenuItems, DeleteCardConfirm } from './CardMenu'
 import { asDragData } from './dnd'
 
 interface CardTileProps {
@@ -66,6 +66,8 @@ export function CardTile({
   const navigate = useNavigate()
   const [dragging, setDragging] = useState(false)
   const [edge, setEdge] = useState<Edge | null>(null)
+  // null until first used: a board holds many tiles, the dialog mounts only when asked for.
+  const [deleteOpen, setDeleteOpen] = useState<boolean | null>(null)
   // One shared site-wide query; an unknown id (area just deleted) shows nothing.
   const areas = useAreas()
   const area = card.area_id ? areas.data?.find((a) => a.id === card.area_id) : undefined
@@ -142,7 +144,7 @@ export function CardTile({
   return (
     <div className="relative" data-card-id={card.id}>
       {edge === 'top' ? <DropLine className="-top-1.25" /> : null}
-      <ContextMenu menu={<CardMenuItems card={card} onOpen={open} listDone={listDone} canEdit={canEdit} />}>
+      <ContextMenu menu={<CardMenuItems card={card} onOpen={open} onDelete={() => setDeleteOpen(true)} listDone={listDone} canEdit={canEdit} />}>
         <div
           ref={ref}
           role="button"
@@ -273,6 +275,7 @@ export function CardTile({
           ) : null}
         </div>
       </ContextMenu>
+      {deleteOpen !== null ? <DeleteCardConfirm card={card} open={deleteOpen} onOpenChange={setDeleteOpen} /> : null}
       {edge === 'bottom' ? <DropLine className="-bottom-1.25" /> : null}
     </div>
   )
