@@ -144,10 +144,14 @@ export function registerReadTools(tool) {
     'whoami',
     'Who this MCP is signed in as on the Gamedev Board, and its workspaces with role.',
     {},
-    async ({ profile }) => ({
-      user: { id: profile.id, username: profile.username, display_name: profile.display_name, site_admin: profile.is_admin },
-      workspaces: (await myWorkspaces()).map((w) => ({ id: w.id, name: w.name, role: w.role })),
-    }),
+    async ({ profile }) => {
+      const workspaces = (await myWorkspaces()).map((w) => ({ id: w.id, name: w.name, role: w.role }))
+      return {
+        user: { id: profile.id, username: profile.username, display_name: profile.display_name, site_admin: profile.is_admin },
+        workspaces,
+        ...(workspaces.length ? {} : { note: 'Not a member of any workspace yet: a workspace owner or admin adds it in Workspace > Members.' }),
+      }
+    },
   )
 
   tool('list_workspaces', 'Workspaces this account belongs to, with its role in each.', {}, async () =>

@@ -33,12 +33,8 @@ async function login() {
   const profile = (unwrap(await sb.rpc('my_profile')) ?? [])[0] ?? null
   if (!profile) throw new UserError(`The account "${config.username}" has no active profile on the site.`)
   if (profile.disabled) throw new UserError(`The account "${config.username}" is disabled in the site admin panel.`)
+  // No workspace yet is allowed (whoami, own profile photo); board tools then find nothing.
   const workspaces = await fetchWorkspaces(sb, userId)
-  if (!workspaces.length) {
-    throw new UserError(
-      `The account "${config.username}" is not a member of any workspace. Ask a workspace owner or admin to add it (Workspace > Members).`,
-    )
-  }
   log(`signed in as ${config.username} (${workspaces.length} workspace(s))`)
   return { sb, userId, profile }
 }
