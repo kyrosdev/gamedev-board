@@ -242,7 +242,7 @@ export function CoverPicker({ card, trigger, workspaceId }: PickerProps & { work
           e.target.value = ''
           if (!file) return
           upload.mutate(file, {
-            onSuccess: (id) => setCover({ cover_attachment_id: id, cover_color: null }),
+            onSuccess: ({ id }) => setCover({ cover_attachment_id: id, cover_color: null }),
             onError: (err) => toast.error(errorMessage(err)),
           })
         }}

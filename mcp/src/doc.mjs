@@ -227,7 +227,7 @@ function blockToMd(node) {
       return '---'
     case 'image':
       // Kept as this line so a rewrite of the description keeps the image.
-      return node.attrs?.path ? `![${node.attrs.alt ?? ''}](attachment:${node.attrs.path})` : ''
+      return node.attrs?.path ? `![${String(node.attrs.alt ?? '').replace(/[[\]\\\r\n]/g, '')}](attachment:${node.attrs.path})` : ''
     default:
       return node.content ? blocksToMd(node.content) : inlineToMd([node])
   }

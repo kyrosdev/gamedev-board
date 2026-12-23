@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { useDeleteCard, useUpdateCard } from '../api/board'
-import { useCardDetail, useChecklistMutations, useSignedUrl } from '../api/card'
+import { useAttachmentMutations, useCardDetail, useChecklistMutations, useSignedUrl } from '../api/card'
 import { useReleases } from '../api/releases'
 import { useAreas, useTeamFunctions } from '../api/teams'
 import { ReleaseChip } from '../board/CardTile'
@@ -178,6 +178,8 @@ function CardBody({
   const update = useUpdateCard(card.board_id)
   const del = useDeleteCard(card.board_id)
   const checklistMutations = useChecklistMutations(card.board_id, card.id)
+  // Images pasted in the description are stored as card attachments.
+  const { upload: uploadAttachment } = useAttachmentMutations(card.board_id, card.id, workspaceId)
   const attachmentsRef = useRef<AttachmentsHandle>(null)
   const [checklistOpen, setChecklistOpen] = useState(false)
   const [title, setTitle] = useState(card.title)
@@ -385,6 +387,7 @@ function CardBody({
                   value={card.description}
                   readOnly={!canEdit}
                   onSave={(doc) => update.mutate({ cardId: card.id, patch: { description: doc } })}
+                  onUploadImage={workspaceId ? (file) => uploadAttachment.mutateAsync(file) : undefined}
                 />
               </div>
             </section>

@@ -149,6 +149,10 @@ export const boardNs: typeof Pt = {
     code: 'Code',
     list: 'Bulleted list',
     ordered: 'Numbered list',
+    image: 'Image (or paste with Ctrl+V)',
+    uploading: 'Uploading image...',
+    imageMissing: 'Image removed from attachments',
+    notImage: 'Only PNG, JPG, WebP or GIF images.',
   },
   pickers: {
     labels: 'Labels',

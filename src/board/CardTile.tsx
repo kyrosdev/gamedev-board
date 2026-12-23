@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isEmptyDoc } from '../lib/doc'
 import { useNavigate } from 'react-router'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter'
@@ -125,7 +126,7 @@ export function CardTile({
   const due = doneDueState(card, listDone)
   // Done without a due date (done list): a small check, since there is no due chip to turn green.
   const doneMark = !card.due_at && isCardDone(card, { is_done: listDone })
-  const hasDescription = !!card.description && JSON.stringify(card.description).includes('"text"')
+  const hasDescription = !isEmptyDoc(card.description)
   const checklistComplete = card.checklist_total > 0 && card.checklist_done === card.checklist_total
   // Waiting for open cards ("Bloqueado por"); a done card shows no lock.
   const blocked = card.blocked_count > 0 && !isCardDone(card, { is_done: listDone })

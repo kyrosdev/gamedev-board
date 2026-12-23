@@ -176,8 +176,8 @@ export function useAttachmentMutations(boardId: string, cardId: string, workspac
   const invalidate = useCardInvalidate(boardId, cardId)
 
   const upload = useMutation({
-    /** Resolves to the new attachment id. */
-    mutationFn: async (file: File): Promise<string> => {
+    /** Resolves to the new attachment id and its storage path. */
+    mutationFn: async (file: File): Promise<{ id: string; path: string }> => {
       if (!workspaceId) throw new Error(tr().states.loadFailed)
       if (file.size > MAX_FILE_BYTES) throw new Error(tr().attachments.tooBig(file.name))
       const path = `${workspaceId}/${cardId}/${crypto.randomUUID()}-${safeFileName(file.name)}`
@@ -198,7 +198,7 @@ export function useAttachmentMutations(boardId: string, cardId: string, workspac
         await bucket.remove([path])
         throw res.error
       }
-      return (res.data as { id: string }).id
+      return { id: (res.data as { id: string }).id, path }
     },
     onSettled: invalidate,
   })

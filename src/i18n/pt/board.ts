@@ -148,6 +148,10 @@ export const boardNs = {
     code: 'Código',
     list: 'Lista',
     ordered: 'Lista numerada',
+    image: 'Imagem (ou cole com Ctrl+V)',
+    uploading: 'Enviando imagem...',
+    imageMissing: 'Imagem removida dos anexos',
+    notImage: 'Só imagens PNG, JPG, WebP ou GIF.',
   },
   pickers: {
     labels: 'Etiquetas',
