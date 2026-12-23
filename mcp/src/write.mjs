@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { z } from 'zod'
 import { unwrap } from './client.mjs'
 import { markdownToDoc } from './doc.mjs'
@@ -629,6 +631,46 @@ export function registerWriteTools(tool) {
         marked += rows.length
       }
       return { ok: true, marked }
+    },
+  )
+
+  tool(
+    'set_my_avatar',
+    "Set this account's own profile photo from a local image file (PNG, JPG, WebP or GIF, at most 2 MB; square works best, the site shows it round at up to 256 px). Only this account's photo, never someone else's.",
+    { file: z.string().describe('Absolute path of the image file on this computer.') },
+    async ({ sb, userId }, { file }) => {
+      const types = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' }
+      const ext = path.extname(file).toLowerCase()
+      const type = types[ext]
+      if (!type) throw new UserError('Use a PNG, JPG, WebP or GIF image.')
+      let data
+      try {
+        data = await readFile(file)
+      } catch {
+        throw new UserError(`Could not read "${file}".`)
+      }
+      if (data.length > 2 * 1024 * 1024) throw new UserError('The image is over 2 MB.')
+      // The bytes must match the extension (the bucket only takes these image types).
+      const magic = data.subarray(0, 12)
+      const ok =
+        (type === 'image/png' && magic.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) ||
+        (type === 'image/jpeg' && magic[0] === 0xff && magic[1] === 0xd8) ||
+        (type === 'image/webp' && magic.toString('latin1', 0, 4) === 'RIFF' && magic.toString('latin1', 8, 12) === 'WEBP') ||
+        (type === 'image/gif' && magic.toString('latin1', 0, 4) === 'GIF8')
+      if (!ok) throw new UserError('The file is not a valid image of that type.')
+      const before = unwrap(await sb.from('profiles').select('avatar_path').eq('id', userId).single())
+      // Same layout as the site's profile page: avatars/<user_id>/<uuid>.<ext>.
+      const stored = `${userId}/${randomUUID()}.${ext === '.jpeg' ? 'jpg' : ext.slice(1)}`
+      const bucket = sb.storage.from('avatars')
+      unwrap(await bucket.upload(stored, data, { contentType: type, cacheControl: '31536000' }))
+      const res = await sb.from('profiles').update({ avatar_path: stored }).eq('id', userId).select('id')
+      if (res.error || !res.data?.length) {
+        await bucket.remove([stored])
+        throw res.error ?? new UserError(FORBIDDEN)
+      }
+      // Best effort, like the site: an old file left behind only costs space.
+      if (before?.avatar_path) await bucket.remove([before.avatar_path]).catch(() => undefined)
+      return { ok: true, avatar_path: stored }
     },
   )
 }

@@ -62,5 +62,6 @@ Escrita:
 - `set_card_area`, `set_card_function`
 - `add_blocker`, `remove_blocker` ("Bloqueado por")
 - `mark_notifications_read`
+- `set_my_avatar`: troca a foto de perfil da própria conta a partir de um arquivo de imagem do PC (PNG, JPG, WebP ou GIF, até 2 MB)
 
-Não há ferramentas para apagar quadros, workspaces ou listas, mudar papéis, admin, avisos do Discord ou enviar arquivos.
+Não há ferramentas para apagar quadros, workspaces ou listas, mudar papéis, admin, avisos do Discord ou enviar arquivos (fora a própria foto de perfil).
