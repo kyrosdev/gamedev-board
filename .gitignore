@@ -21,3 +21,6 @@ npm-debug.log*
 # Local tool folders (Claude Code, Impeccable)
 .claude/
 .impeccable/
+
+# MCP server credentials
+mcp/.env

@@ -1,0 +1,16 @@
+{
+  "name": "gamedev-board-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Local stdio MCP server to work on the Gamedev Board as a normal member account.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@supabase/supabase-js": "^2.121.0",
+    "fractional-indexing": "^4.0.0",
+    "zod": "^4.6.7"
+  }
+}
